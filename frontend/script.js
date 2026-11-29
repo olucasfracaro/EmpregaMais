@@ -181,7 +181,7 @@ if (formOrc) {
       nome: $("#o_nome")?.value.trim() || "",
       cargo: $("#o_cargo")?.value.trim() || "",
       empresa: $("#o_empresa")?.value.trim() || "",
-      email: $("#o_email")?.value.trim() || "",
+      email: ($("#o_email")?.value.trim() || "").toLowerCase(),
       telefone: $("#o_tel")?.value.trim() || "",
       horarioPreferido: $("#o_horario")?.value || ""
     };
@@ -200,6 +200,7 @@ if (formOrc) {
     if (!solicitante.nome) falta.push("Nome");
     if (!solicitante.empresa) falta.push("Empresa");
     if (!/^\S+@\S+\.\S+$/.test(solicitante.email)) falta.push("E-mail válido");
+    if (1 > orcamento.pavimentos || orcamento.pavimentos > 200) falta.push("Número de pavimentos (1 a 200)");
     if (solicitante.telefone.replace(/\D/g, "").length < 10) falta.push("Telefone completo");
     if (!orcamento.cidade) falta.push("Cidade da obra");
     if (!orcamento.solucoesRequeridas) falta.push("Ao menos uma solução");
@@ -219,7 +220,13 @@ if (formOrc) {
       const doneBox = $("#o_done");
       if (doneBox) {
         doneBox.hidden = false;
-        doneBox.innerHTML = `<span class="eyebrow">Solicitação registrada</span><h2>Obrigado, ${esc(solicitante.nome.split(" ")[0])}!</h2><p>Orçamento para: <b>${esc(solicitante.empresa)}</b>.</p><span class="proto">Nº da Solicitação: ${esc(resposta.id ?? "")}</span><p class="muted">Contato em até 2h úteis.</p>`;
+        doneBox.innerHTML = `<span class="eyebrow">Solicitação registrada</span><h2>Obrigado, ${esc(solicitante.nome.split(" ")[0])}!</h2><p>Orçamento para: <b>${esc(solicitante.empresa)}</b>.</p><span class="proto">Nº da Solicitação: ${esc(resposta.id ?? "")}</span><p class="muted">Contato em até 2h úteis.</p><button class="btn sm" type="button" id="o_novo" style="justify-self:start">Solicitar outro orçamento</button>`;
+        $("#o_novo").addEventListener("click", () => {
+          formOrc.reset();
+          doneBox.hidden = true;
+          formOrc.hidden = false;
+          formOrc.scrollIntoView({ behavior: "smooth" });
+        });
       }
     } catch (error) {
       console.error(error);

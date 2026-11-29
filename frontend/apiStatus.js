@@ -21,7 +21,8 @@ const SOURCE_LABELS = {
     api: 'API real',
     cache: 'Cache local (dados reais)',
     mock: 'Mock (forçado)',
-    fallback: 'Mock (fallback: API indisponível)'
+    fallback: 'Mock (fallback: API indisponível)',
+    erro: 'Falha ao carregar (API indisponível)'
 };
 
 const providers = new Map();
@@ -286,6 +287,7 @@ function renderPanel() {
             <label class="api-switch-row" for="apiMockSwitch"><span class="api-switch-copy"><strong>Usar dados fictícios (mock)</strong><small>Candidatos, orçamentos e análises passam a vir de dados locais. Nenhuma alteração é enviada à API.</small></span><span class="api-switch"><input type="checkbox" role="switch" id="apiMockSwitch" ${mock ? 'checked' : ''}><span class="api-switch-track"></span></span></label>
             ${info('Candidatos', SOURCE_LABELS[sources.candidatos] || 'Ainda não carregado', 'fa-users')}
             ${info('Orçamentos', SOURCE_LABELS[sources.orcamentos] || 'Ainda não carregado', 'fa-file-invoice-dollar')}
+            ${info('Análises', SOURCE_LABELS[sources.analises] || 'Ainda não carregado (abra a aba Acompanhar)', 'fa-magnifying-glass-chart')}
         </section>
         <section class="quote-detail-section"><h3><i class="fa-solid fa-satellite-dish"></i> Conexão</h3>
             ${info('URL base', API_BASE_URL, 'fa-link', true)}

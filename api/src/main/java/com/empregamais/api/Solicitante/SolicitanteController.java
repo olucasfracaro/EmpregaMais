@@ -52,7 +52,7 @@ public class SolicitanteController {
         novoSolicitante.setTelefone(request.telefone());
         novoSolicitante.setHorarioPreferido(request.horarioPreferido());
 
-        Solicitante salvo = solicitanteService.criarSolicitante(novoSolicitante);
+        Solicitante salvo = solicitanteService.cadastrarNovo(novoSolicitante);
         return ResponseEntity.status(HttpStatus.CREATED).body(toDTO(salvo));
     }
 

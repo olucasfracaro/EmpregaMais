@@ -51,7 +51,6 @@ public class SecurityConfig {
                     "/ico.png",
                     "/index.html",
                     "/login.html",
-                    "/cadastro.html",
                     "/principal.html",
                     "/nav.js",
                     "/masks.js",

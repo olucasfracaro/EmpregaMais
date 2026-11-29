@@ -74,10 +74,53 @@ let fonteCandidatos = 'api';
 let gerenciarHabilitado = false;
 const usandoDadosFicticios = () => fonteCandidatos === 'mock' || fonteCandidatos === 'fallback';
 
+const resultadoAnaliseMock = ({ candidato, area, arquivo, habilidades, formacao, experiencia, desejaveis = [], localizadas = [] }) => ({
+    'Área': area,
+    'Arquivo': arquivo,
+    'Candidato': candidato,
+    'Formação': formacao,
+    'Relatório': `${candidato}: perfil com foco em ${area.toLowerCase()}. Habilidades identificadas: ${habilidades.join(', ')}. Formação mencionada: ${formacao.join(', ')}. Experiência mencionada: ${experiencia[0]}.`,
+    'Habilidades': habilidades,
+    'Experiência': experiencia,
+    'Fonte do resumo': 'Análise local baseada no texto do currículo.',
+    'Critérios observados': [],
+    'Critérios desejáveis': desejaveis,
+    'Competências localizadas': localizadas,
+    'Quantidade de habilidades': habilidades.length,
+    'Competências sem evidência textual': desejaveis.filter(item => !localizadas.includes(item))
+});
+
+// Formato de /acompanhar/analises conforme consumido por renderizarAnalises. Confirmados em dados
+// reais: status CONCLUIDA e as chaves de "resultado". FALHA vem de analisarCurriculoCandidato;
+// EM_ANDAMENTO é suposição para exercitar a tela.
 const mockAnalises = [
-    { id: 101, status: 'Em andamento', resultado: 'Perfil compatível com a vaga. Aguardando entrevista técnica.' },
-    { id: 102, status: 'Concluída', resultado: 'Candidato aprovado na triagem inicial.' },
-    { id: 103, status: 'Pendente' }
+    {
+        id: 1, candidatoId: 1, status: 'CONCLUIDA', modelo: 'MetroAI', erro: null,
+        resultado: resultadoAnaliseMock({
+            candidato: 'João Silva', area: 'Desenvolvimento Frontend', arquivo: 'curriculo_joao_silva.pdf',
+            habilidades: ['React', 'TypeScript', 'CSS'], formacao: ['Análise e Desenvolvimento de Sistemas'],
+            experiencia: ['Desenvolvedor frontend em projetos de e-commerce (2021–2024)'],
+            desejaveis: ['React', 'Jest'], localizadas: ['React']
+        }),
+        createdAt: '2026-11-28T03:06:01.257Z', finishedAt: '2026-11-28T03:06:02.076Z'
+    },
+    {
+        id: 2, candidatoId: 2, status: 'CONCLUIDA', modelo: 'MetroAI', erro: null,
+        resultado: resultadoAnaliseMock({
+            candidato: 'Maria Oliveira', area: 'Atendimento ao Cliente', arquivo: 'curriculo_maria_oliveira.pdf',
+            habilidades: ['Comunicação', 'CRM', 'Excel'], formacao: ['Administração'],
+            experiencia: ['Atendente em central de relacionamento (2020–2024)']
+        }),
+        createdAt: '2026-11-28T04:10:11.120Z', finishedAt: '2026-11-28T04:10:12.034Z'
+    },
+    {
+        id: 3, candidatoId: 3, status: 'EM_ANDAMENTO', modelo: 'MetroAI', erro: null, resultado: null,
+        createdAt: '2026-11-28T05:00:00.000Z', finishedAt: null
+    },
+    {
+        id: 4, candidatoId: 3, status: 'FALHA', modelo: 'MetroAI', erro: 'Não foi possível extrair texto do currículo.', resultado: null,
+        createdAt: '2026-11-28T05:02:00.000Z', finishedAt: '2026-11-28T05:02:01.000Z'
+    }
 ];
 
 const candidatosCacheKey = 'candidatosCache-v2';
@@ -400,7 +443,7 @@ async function confirmarAlteracoes() {
         renderTable();
         updateStats();
         atualizarBotaoConfirmacao();
-        showToast('Dados fictícios: alterações aplicadas apenas localmente.', 'fa-flask');
+        showToast('Dados fictícios: alterações aplicadas apenas localmente.', 'fa-flask', { force: true });
         return;
     }
 
@@ -642,8 +685,8 @@ window.openCandidateModal = function(id) {
 
     candidateDetailContent.innerHTML = `
         ${podeGerenciarCandidato ? `<section class="quote-detail-status${marcadoParaExclusao ? ' is-locked' : ''}"><span>Status atual</span>${window.renderStatusDropdown(candidate.id, candidate.status, 'detail', 'candidate')}</section>` : ''}
-        <section class="quote-detail-section"><h3><i class="fa-regular fa-address-card"></i> Candidato</h3><div class="quote-detail-person"><span class="quote-avatar">${escaparHtml(getInitials(candidate.nome))}</span><div><strong>${escaparHtml(candidate.nome || 'Candidato sem nome')}</strong><span>${escaparHtml(candidate.cargo || '')}</span></div></div>${info('E-mail', email, 'fa-envelope')}${email ? `<a class="quote-contact-link" href="mailto:${escaparHtml(email)}"><i class="fa-regular fa-paper-plane"></i> Enviar e-mail</a>` : ''}${info('Telefone', telefone, 'fa-phone')}${telefoneDigitos ? `<a class="quote-contact-link" href="https://wa.me/55${telefoneDigitos}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> Conversar no WhatsApp</a>` : ''}</section>
-        <section class="quote-detail-section"><h3><i class="fa-solid fa-file-lines"></i> Currículo</h3>${info('Arquivo', arquivo || 'Currículo não disponível', iconeArquivo)}${arquivo ? `<div><button class="quote-contact-link" type="button" data-pdf-action="Visualizar"><i class="fa-regular fa-eye"></i> Visualizar currículo</button></div><div><button class="quote-contact-link" type="button" data-pdf-action="Download"><i class="fa-solid fa-download"></i> Baixar currículo</button></div>` : ''}${podeGerenciarCandidato ? `<div class="candidate-criteria"><label for="analysisCriteria_${escaparHtml(candidate.id)}"><i class="fa-solid fa-bullseye"></i> Competências desejáveis</label><textarea id="analysisCriteria_${escaparHtml(candidate.id)}" data-analysis-criteria="${escaparHtml(candidate.id)}" maxlength="1000" rows="3" placeholder="Ex.: Java, Spring, APIs REST"></textarea><small>Separe por vírgula ou linha. A análise destacará evidências encontradas no currículo.</small></div><div><button class="quote-contact-link candidate-analyze-button" type="button" data-analyze-candidate="${escaparHtml(candidate.id)}" ${podeAnalisarCurriculo ? '' : 'disabled'} title="${podeAnalisarCurriculo ? 'Enviar este currículo para análise' : motivoAnaliseIndisponivel}"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Analisar currículo</span></button></div>` : ''}${info('Tamanho', candidate.pdfSize || (arquivo ? (usandoDadosFicticios() ? 'Indisponível (dados fictícios)' : 'Calculando…') : ''), 'fa-weight-hanging', 'candidatePdfSize')}${info('Enviado em', candidate.dataEnvio, 'fa-calendar')}</section>
+        <section class="quote-detail-section"><h3><i class="fa-regular fa-address-card"></i> Dados Básicos</h3><div class="quote-detail-person"><span class="quote-avatar">${escaparHtml(getInitials(candidate.nome))}</span><div><strong>${escaparHtml(candidate.nome || 'Candidato sem nome')}</strong><span>${escaparHtml(candidate.cargo || '')}</span></div></div>${info('E-mail', email, 'fa-envelope')}${email ? `<a class="quote-contact-link" href="mailto:${escaparHtml(email)}"><i class="fa-regular fa-paper-plane"></i> Enviar e-mail</a>` : ''}${info('Telefone', telefone, 'fa-phone')}${telefoneDigitos ? `<a class="quote-contact-link" href="https://wa.me/55${telefoneDigitos}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> Conversar no WhatsApp</a>` : ''}</section>
+        <section class="quote-detail-section"><h3><i class="fa-solid fa-file-lines"></i> Currículo</h3>${info('Arquivo', arquivo || 'Currículo não disponível', iconeArquivo)}${arquivo ? `<div><button class="quote-contact-link" type="button" data-pdf-action="Visualizar"><i class="fa-regular fa-eye"></i> Visualizar currículo</button></div><div><button class="quote-contact-link" type="button" data-pdf-action="Download"><i class="fa-solid fa-download"></i> Baixar currículo</button></div>` : ''}${podeGerenciarCandidato ? `<div class="candidate-criteria"><label for="analysisCriteria_${escaparHtml(candidate.id)}"><i class="fa-solid fa-bullseye"></i> Competências desejáveis</label><textarea id="analysisCriteria_${escaparHtml(candidate.id)}" data-analysis-criteria="${escaparHtml(candidate.id)}" maxlength="1000" rows="3" placeholder="Ex.: NR-12, Excel, ERP"></textarea><small>Separe por vírgula ou linha. A análise destacará evidências encontradas no currículo.</small></div><div><button class="quote-contact-link candidate-analyze-button" type="button" data-analyze-candidate="${escaparHtml(candidate.id)}" ${podeAnalisarCurriculo ? '' : 'disabled'} title="${podeAnalisarCurriculo ? 'Enviar este currículo para análise' : motivoAnaliseIndisponivel}"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Analisar currículo</span></button></div>` : ''}${info('Tamanho', candidate.pdfSize || (arquivo ? (usandoDadosFicticios() ? 'Indisponível (dados fictícios)' : 'Calculando…') : ''), 'fa-weight-hanging', 'candidatePdfSize')}${info('Enviado em', candidate.dataEnvio, 'fa-calendar')}</section>
         <section class="quote-detail-section"><h3><i class="fa-solid fa-comments"></i> Mensagem</h3><div class="quote-detail-notes"><small>Mensagem do candidato</small><p>${escaparHtml(candidate.mensagem || 'Nenhuma mensagem enviada.')}</p></div></section>
         ${podeGerenciarCandidato ? `<section class="quote-delete-section"><div><strong>Excluir candidato</strong><p>Marca o candidato e o currículo anexo para exclusão. Nada é apagado até você salvar as alterações.</p></div><button type="button" data-candidate-delete>${marcadoParaExclusao ? '<i class="fa-solid fa-rotate-left"></i> Desfazer exclusão' : '<i class="fa-regular fa-trash-can"></i> Apagar candidato'}</button></section>` : ''}
         <footer class="quote-detail-footer">Candidatura #${escaparHtml(candidate.id)} · Enviada em ${escaparHtml(candidate.dataEnvio || 'data indisponível')}</footer>`;
@@ -660,6 +703,10 @@ async function abrirFichaCandidatoDaAnalise(id, analysisId, button) {
     if (button) button.disabled = true;
     try {
         let candidate = candidatos.find(item => String(item.id) === String(id)) || candidatosDetalhesRemotos.get(String(id));
+        if (!candidate && getDataMode() === 'mock') {
+            showToast('Candidato não disponível nos dados fictícios.', 'fa-flask', { force: true });
+            return;
+        }
         if (!candidate) {
             const response = await authenticatedFetch(`${API_BASE_URL}/acompanhar/analises/${encodeURIComponent(analysisId)}/candidato`);
             if (!response.ok) throw new Error(response.status === 404 ? 'Candidato não encontrado.' : `Não foi possível abrir a ficha (${response.status}).`);
@@ -846,7 +893,7 @@ window.simulatePdfAction = function(action) {
     if (!activeCandidateId) return;
 
     if (usandoDadosFicticios()) {
-        showToast('Currículos não estão disponíveis nos dados fictícios.', 'fa-flask');
+        showToast('Currículos não estão disponíveis nos dados fictícios.', 'fa-flask', { force: true });
         return;
     }
 
@@ -1028,6 +1075,11 @@ registerDiagnostics('candidatos', {
     ]
 });
 
+registerDiagnostics('analises', {
+    label: 'Análises',
+    rows: () => [['Registros carregados', analisesCurriculo.length]]
+});
+
 function descreverCacheCandidatos() {
     try {
         const cache = JSON.parse(localStorage.getItem(candidatosCacheKey));
@@ -1042,13 +1094,21 @@ function descreverCacheCandidatos() {
 }
 
 window.addEventListener('empregamais:data-mode-change', async () => {
-    if (!gerenciarHabilitado) return;
-    alteracoesPendentes.clear();
-    exclusoesPendentes.clear();
-    localStorage.removeItem(candidatosCacheKey);
-    closeModal();
-    await carregarDadosIniciais();
-    if (document.getElementById('acompanharView')?.hidden === false) carregarAnalises();
+    analisesCurriculo = [];
+    reportDataSource('analises', null);
+    const analisesVisiveis = document.getElementById('acompanharView')?.hidden === false;
+
+    if (gerenciarHabilitado) {
+        alteracoesPendentes.clear();
+        exclusoesPendentes.clear();
+        localStorage.removeItem(candidatosCacheKey);
+        closeModal();
+        await carregarDadosIniciais();
+    }
+    if (analisesVisiveis) {
+        atualizarResumoAnalises();
+        carregarAnalises();
+    }
 });
 
 const MODULE_PERMISSIONS = {
@@ -1106,19 +1166,24 @@ async function carregarAnalises() {
 
     try {
         let analises;
+        let fonte;
         if (getDataMode() === 'mock') {
-            analises = mockAnalises;
+            analises = mockAnalises.map(analise => ({ ...analise }));
+            fonte = 'mock';
         } else {
             const response = await authenticatedFetch(`${API_BASE_URL}/acompanhar/analises`);
             if (!response.ok) throw new Error(`Erro ao buscar análises: ${response.status}`);
             analises = await response.json();
+            fonte = 'api';
         }
 
         analisesCurriculo = Array.isArray(analises) ? analises : [];
+        reportDataSource('analises', fonte);
         atualizarResumoAnalises();
         renderizarAnalises();
     } catch (error) {
         console.error('Não foi possível carregar as análises:', error);
+        reportDataSource('analises', 'erro');
         analysisGrid.innerHTML = '<p class="analysis-notice">Não foi possível carregar as análises. Tente novamente.</p>';
         document.getElementById('analysisCount')?.replaceChildren(document.createTextNode('Falha ao carregar as análises'));
         document.getElementById('analysisEmpty')?.setAttribute('hidden', '');
