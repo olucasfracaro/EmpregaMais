@@ -12,30 +12,6 @@ const VAGAS = [
   { id: "fin", area: "administrativo", titulo: "Assistente Financeiro", local: "Escritório", req: { exp: 1, esc: 3, ferr: ["Excel", "ERP"] }, desc: "Contas a pagar/receber e conciliação." }
 ];
 
-const STATUS = {
-  candidato: ["Novo", "Em triagem", "Entrevista agendada", "Banco de talentos", "Aprovado", "Não selecionado"],
-  orcamento: ["Novo", "Em qualificação", "Visita técnica", "Proposta enviada", "Fechado", "Perdido"]
-};
-
-const SCRIPTS = {
-  cand: [
-    { t: "Abertura", x: "Olá, [nome]! Aqui é [seu nome], do RH da Metroform. Recebemos sua candidatura para a vaga de [vaga]. Seu protocolo é [protocolo]." },
-    { t: "Triagem Fabril", x: "[nome], para seguir com a candidatura: 1. Qual sua disponibilidade de turno? 2. Possui certificado de NR? 3. Conte uma experiência na área." },
-    { t: "Triagem ADM", x: "[nome]: 1. Qual seu nível de Excel? 2. Possui experiência com sistemas ERP/CRM? 3. Disponibilidade presencial em [cidade]?" },
-    { t: "Convite Entrevista", x: "[nome], seu perfil foi selecionado para entrevista! Podemos agendar para [data] às [hora]?" },
-    { t: "Follow-up", x: "Olá, [nome]! Apenas confirmando seu interesse na oportunidade [vaga] (protocolo [protocolo])." },
-    { t: "Encerramento", x: "Agradecemos sua participação, [nome]. Guardaremos seu perfil em nosso banco de talentos para futuras vagas." }
-  ],
-  orc: [
-    { t: "Abertura", x: "Olá, [nome]! Sou [seu nome], consultor da Metroform. Recebi seu pedido de orçamento (protocolo [protocolo]). Podemos alinhar os detalhes da obra?" },
-    { t: "Qualificação", x: "Para preparar a proposta: 1. Qual a fase da obra? 2. Quantos pavimentos? 3. Prazo de entrega do material?" },
-    { t: "Visita Técnica", x: "[nome], podemos agendar uma visita técnica ao local em [data] às [hora]?" },
-    { t: "Envio de Proposta", x: "Segue a proposta comercial referente ao protocolo [protocolo]. Fico à disposição para esclarecimentos." },
-    { t: "Follow-up", x: "Olá, [nome]! Conseguiram analisar a proposta para a obra em [cidade]?" },
-    { t: "Encerramento", x: "Obrigado pelo retorno, [nome]. Ficamos à disposição para novas oportunidades." }
-  ]
-};
-
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -100,12 +76,7 @@ function syncArea() {
 
   const a = areaSelect.value;
   vagaSelect.innerHTML = VAGAS.filter(v => v.area === a).map(v => `<option value="${v.id}">${esc(v.titulo)}</option>`).join("");
-  
-  const qFabril = $("#qFabril");
-  const qAdm = $("#qAdm");
-  if (qFabril) qFabril.hidden = a !== "fabril";
-  if (qAdm) qAdm.hidden = a !== "administrativo";
-  
+
   renderVagaInfo();
 }
 
@@ -148,17 +119,12 @@ if (formCand) {
       tel: $("#c_tel")?.value.trim() || "",
       curriculo: $("#c_curriculo")?.files?.[0] || null,
       cidade: $("#c_cidade")?.value.trim() || "",
-      area: $("#c_area")?.value || "",
+      area: $("#c_area")?.selectedOptions[0]?.textContent.trim() || "",
       vagaId: $("#c_vaga")?.value || "",
-      exp: $("#c_exp")?.value || "",
       porque: $("#c_porque")?.value.trim() || ""
     };
-
-    if (d.area === "fabril") {
-      Object.assign(d, { turnos: checked("c_turnos"), nrs: checked("c_nrs"), hab: checked("c_hab"), transp: $("#c_transp")?.value, campo: $("#c_campo")?.value });
-    } else {
-      Object.assign(d, { esc: $("#c_esc")?.value, curso: $("#c_curso")?.value.trim(), ferr: checked("c_ferr"), pres: $("#c_pres")?.value, linkedin: $("#c_linkedin")?.value.trim() });
-    }
+    const v = VAGAS.find(x => x.id === d.vagaId);
+    d.vaga = v ? v.titulo : d.vagaId;
 
     const falta = [];
     if (!d.nome) falta.push("Nome");
@@ -182,28 +148,11 @@ if (formCand) {
         nome: d.nome,
         email: d.email,
         telefone: d.tel,
-        mensagem: JSON.stringify({
-          cidade: d.cidade,
-          area: d.area,
-          vagaId: d.vagaId,
-          experiencia: d.exp,
-          porque: d.porque,
-          turnos: d.turnos,
-          nrs: d.nrs,
-          habilidades: d.hab,
-          transporte: d.transp,
-          disponibilidadeCampo: d.campo,
-          escolaridade: d.esc,
-          curso: d.curso,
-          ferramentas: d.ferr,
-          disponibilidadePresencial: d.pres,
-          linkedin: d.linkedin
-        }),
+        mensagem: [`· Cidade: ${d.cidade}`, `· Área: ${d.area}`, `· Vaga: ${d.vaga}`, "", `· Motivação: ${d.porque}`].filter(Boolean).join("\n"),
         curriculo_path: curriculoPath
       });
       const candidato = await resposta.json();
 
-      const v = VAGAS.find(x => x.id === d.vagaId);
       formCand.hidden = true;
       const doneBox = $("#c_done");
       if (doneBox) {

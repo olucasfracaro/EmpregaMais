@@ -1,7 +1,6 @@
 package com.empregamais.api.config;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.ApplicationArguments;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 
@@ -13,18 +12,17 @@ public class PageController {
     @Value("${app.frontend-url:https://empregamais-ten.vercel.app}")
     private String frontendUrl;
 
-    private final boolean isLocal;
-
-    public PageController(ApplicationArguments args) {
-        this.isLocal = args.containsOption("local");
-    }
+    public PageController() {}
 
     @GetMapping("/login")
-    public String loginPage() {
-        if (isLocal) {
+    public String loginPage(HttpServletRequest request) {
+        String base = frontendUrl == null ? "" : frontendUrl.replaceAll("/+$", "");
+        String self = request.getScheme() + "://" + request.getHeader("Host");
+    
+        if (base.isBlank() || base.equalsIgnoreCase(self)) {
             return "redirect:/#login";
         }
-        return "redirect:" + frontendUrl + "/#login";
+        return "redirect:" + base + "/#login";
     }
 
     @GetMapping("/principal")
@@ -39,10 +37,13 @@ public class PageController {
     }
 
     @GetMapping("/cadastro")
-    public String cadastroPage() {
-        if (isLocal) {
-            return "forward:/cadastro.html";
+    public String cadastroPage(HttpServletRequest request) {
+        String base = frontendUrl == null ? "" : frontendUrl.replaceAll("/+$", "");
+        String self = request.getScheme() + "://" + request.getHeader("Host");
+    
+        if (base.isBlank() || base.equalsIgnoreCase(self)) {
+            return "redirect:/#trabalhe";
         }
-        return "redirect:" + frontendUrl + "/cadastro";
+        return "redirect:" + base + "/#trabalhe";
     }
 }

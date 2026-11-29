@@ -47,6 +47,7 @@ public class SecurityConfig {
                 .requestMatchers(
                     "/",
                     "/health",
+                    "/error",
                     "/ico.png",
                     "/index.html",
                     "/login.html",
