@@ -1,5 +1,5 @@
 import { API_BASE_URL, SUPABASE_URL } from './config.js';
-import { authenticatedFetch, supabase } from './auth.js?v=202611181938';
+import { authenticatedFetch, supabase } from './auth.js?v=20261201-rh-role';
 
 const MODE_KEY = 'empregamais:data-source';
 const PING_TIMEOUT_MS = 8000;
@@ -206,7 +206,8 @@ function renderFooter() {
     const text = byId('apiStatusText');
     if (!indicator || !text) return;
 
-    if (getDataMode() === 'mock') {
+    const integracaoAtiva = document.querySelector('[data-module="integracao"].active');
+    if (integracaoAtiva || getDataMode() === 'mock') {
         indicator.className = 'api-status-indicator is-mock';
         text.textContent = 'Dados fictícios (mock)';
         return;
@@ -287,7 +288,7 @@ function renderPanel() {
             <label class="api-switch-row" for="apiMockSwitch"><span class="api-switch-copy"><strong>Usar dados fictícios (mock)</strong><small>Candidatos, orçamentos e análises passam a vir de dados locais. Nenhuma alteração é enviada à API.</small></span><span class="api-switch"><input type="checkbox" role="switch" id="apiMockSwitch" ${mock ? 'checked' : ''}><span class="api-switch-track"></span></span></label>
             ${info('Candidatos', SOURCE_LABELS[sources.candidatos] || 'Ainda não carregado', 'fa-users')}
             ${info('Orçamentos', SOURCE_LABELS[sources.orcamentos] || 'Ainda não carregado', 'fa-file-invoice-dollar')}
-            ${info('Análises', SOURCE_LABELS[sources.analises] || 'Ainda não carregado (abra a aba Acompanhar)', 'fa-magnifying-glass-chart')}
+            ${info('Análises', SOURCE_LABELS[sources.analises] || 'Ainda não carregado (abra a aba Analisar)', 'fa-magnifying-glass-chart')}
         </section>
         <section class="quote-detail-section"><h3><i class="fa-solid fa-satellite-dish"></i> Conexão</h3>
             ${info('URL base', API_BASE_URL, 'fa-link', true)}
@@ -377,5 +378,6 @@ document.addEventListener('keydown', event => {
 });
 window.addEventListener('online', renderPanel);
 window.addEventListener('offline', renderPanel);
+window.addEventListener('empregamais:module-change', renderFooter);
 
 renderFooter();

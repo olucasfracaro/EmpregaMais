@@ -1,4 +1,4 @@
-import { getValidSession, supabase, ROLES } from "./auth.js?v=202611181938";
+import { getValidSession, supabase, ROLES } from "./auth.js?v=20261201-rh-role";
 
 async function autenticar(email, senha) {
     const { data, error } = await supabase.auth.signInWithPassword({

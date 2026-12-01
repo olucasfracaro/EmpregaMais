@@ -1,6 +1,6 @@
 import { API_BASE_URL, SUPABASE_URL } from './config.js';
-import { authenticatedFetch, requireValidSession, supabase, ROLES } from './auth.js?v=202611181938';
-import { getDataMode, reportDataSource, registerDiagnostics, checkApiStatus } from './apiStatus.js?v=20261126-ui4';
+import { authenticatedFetch, requireValidSession, supabase, ROLES } from './auth.js?v=20261201-rh-role';
+import { getDataMode, reportDataSource, registerDiagnostics, checkApiStatus } from './apiStatus.js?v=20261201-tab-mock';
 
 const pdfjsLib = globalThis.pdfjsLib;
 if (pdfjsLib) {
@@ -51,7 +51,6 @@ const mockData = [
 
 export const ROLE_NAMES = {
     [ROLES.ADMIN]: "Administrador",
-    [ROLES.GESTOR]: "Gestor",
     [ROLES.MONITOR]: "Monitor",
     [ROLES.COMERCIAL]: "Comercial",
     [ROLES.RH]: "Recursos Humanos"
@@ -59,7 +58,6 @@ export const ROLE_NAMES = {
 
 const ROLE_AVATARS = {
     [ROLES.ADMIN]: "ADM",
-    [ROLES.GESTOR]: "GES",
     [ROLES.MONITOR]: "MON",
     [ROLES.COMERCIAL]: "COM",
     [ROLES.RH]: "RH"
@@ -165,6 +163,7 @@ const moduleTabs = [...document.querySelectorAll('[data-module]')];
 const gerenciarView = document.getElementById('gerenciarView');
 const acompanharView = document.getElementById('acompanharView');
 const comercialView = document.getElementById('comercialView');
+const integracaoView = document.getElementById('integracaoView');
 const analysisGrid = document.getElementById('analysisGrid');
 if (analysisGrid) {
     analysisGrid.addEventListener('click', event => {
@@ -669,7 +668,7 @@ window.openCandidateModal = function(id) {
 
     activeCandidateId = candidate.id;
 
-    const podeGerenciarCandidato = [ROLES.ADMIN, ROLES.GESTOR, ROLES.RH].includes(usuarioLogadoRole);
+    const podeGerenciarCandidato = [ROLES.ADMIN, ROLES.RH].includes(usuarioLogadoRole);
     const marcadoParaExclusao = exclusoesPendentes.has(Number(candidate.id));
     const info = (titulo, valor, icone, idElemento = '') => `<div class="quote-detail-item"><span class="quote-detail-icon"><i class="fa-solid ${icone}"></i></span><div><small>${titulo}</small><strong${idElemento ? ` id="${idElemento}"` : ''}>${escaparHtml(valor || 'Não informado')}</strong></div></div>`;
 
@@ -1112,9 +1111,10 @@ window.addEventListener('empregamais:data-mode-change', async () => {
 });
 
 const MODULE_PERMISSIONS = {
-    gerenciar: [ROLES.ADMIN, ROLES.GESTOR, ROLES.RH],
-    acompanhar: [ROLES.ADMIN, ROLES.MONITOR, ROLES.GESTOR, ROLES.RH],
-    comercial: [ROLES.ADMIN, ROLES.COMERCIAL]
+    gerenciar: [ROLES.ADMIN, ROLES.RH],
+    acompanhar: [ROLES.ADMIN, ROLES.MONITOR, ROLES.RH],
+    comercial: [ROLES.ADMIN, ROLES.COMERCIAL],
+    integracao: [ROLES.ADMIN, ROLES.MONITOR]
 };
 
 function podeAcessarModulo(role, module) {
@@ -1132,7 +1132,8 @@ function mostrarModulo(module) {
     const views = {
         gerenciar: gerenciarView,
         acompanhar: acompanharView,
-        comercial: comercialView
+        comercial: comercialView,
+        integracao: integracaoView
     };
 
     Object.entries(views).forEach(([name, view]) => {
@@ -1149,6 +1150,7 @@ function mostrarModulo(module) {
         tab.classList.toggle('active', active);
         tab.setAttribute('aria-current', active ? 'page' : 'false');
     });
+    window.dispatchEvent(new CustomEvent('empregamais:module-change', { detail: { module } }));
 
     if (dashboardMemoryReady) restoreAdminModuleScroll();
 }
@@ -1365,7 +1367,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     let moduloInicial = 'gerenciar';
     if (!podeAcessarModulo(role, moduloInicial)) {
-        moduloInicial = ['acompanhar', 'comercial'].find(module =>
+        moduloInicial = ['acompanhar', 'comercial', 'integracao'].find(module =>
             podeAcessarModulo(role, module)
         ) ?? 'gerenciar';
     }

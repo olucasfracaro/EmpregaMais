@@ -5,7 +5,6 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 export const ROLES = {
     ADMIN: "admin",
-    GESTOR: "gestor",
     MONITOR: "monitor",
     COMERCIAL: "comercial",
     RH: "rh"

@@ -33,7 +33,7 @@ public class SecurityConfig {
     @Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}")
     private String jwkSetUri;
 
-    private final String[] ROLES = {"admin", "gestor", "monitor", "comercial", "rh"};
+    private final String[] ROLES = {"admin", "rh", "monitor", "comercial"};
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -60,9 +60,11 @@ public class SecurityConfig {
                     "/auth.js",
                     "/gerenciaCandidatos.js",
                     "/comercial.js",
+                    "/integracao.js",
                     "/envioOrcamento.js",
                     "/style.css",
                     "/style_principal.css",
+                    "/integracao.css",
                     "/config.js",
                     "/config.local.js",
                     "/login",
@@ -73,11 +75,11 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/gerenciar/candidatos").permitAll()
                 .requestMatchers(HttpMethod.POST, "/comercial/orcamentos/solicitacao").permitAll()
                 .requestMatchers("/gerenciar/candidatos", "/gerenciar/candidatos/**")
-                    .hasAnyAuthority("ROLE_ADMIN", "ROLE_GESTOR", "ROLE_RH")
+                    .hasAnyAuthority("ROLE_ADMIN", "ROLE_RH")
                 .requestMatchers("/acompanhar/analises", "/acompanhar/analises/**")
-                    .hasAnyAuthority("ROLE_ADMIN", "ROLE_MONITOR", "ROLE_GESTOR", "ROLE_RH")
+                    .hasAnyAuthority("ROLE_ADMIN", "ROLE_MONITOR", "ROLE_RH")
                 .requestMatchers("/acompanhar", "/acompanhar/**")
-                    .hasAnyAuthority("ROLE_ADMIN", "ROLE_MONITOR", "ROLE_GESTOR", "ROLE_RH")
+                    .hasAnyAuthority("ROLE_ADMIN", "ROLE_MONITOR", "ROLE_RH")
                 .requestMatchers(
                     "/comercial/solicitantes",
                     "/comercial/solicitantes/**",
@@ -134,14 +136,12 @@ public class SecurityConfig {
 
             if (role.equals("admin")) {
                 return List.of(new SimpleGrantedAuthority("ROLE_ADMIN"));
-            } else if (role.equals("gestor")) {
-                return List.of(new SimpleGrantedAuthority("ROLE_GESTOR"));
+            } else if (role.equals("rh")) {
+                return List.of(new SimpleGrantedAuthority("ROLE_RH"));
             } else if (role.equals("monitor")) {
                 return List.of(new SimpleGrantedAuthority("ROLE_MONITOR"));
             } else if (role.equals("comercial")) {
                 return List.of(new SimpleGrantedAuthority("ROLE_COMERCIAL"));
-            } else if (role.equals("rh")) {
-                return List.of(new SimpleGrantedAuthority("ROLE_RH"));
             }
             return List.of();
         });

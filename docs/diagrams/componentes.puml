@@ -14,7 +14,7 @@ rectangle "Metroform" {
 
 rectangle "EmpregaMais" {
     component [Gerenciar] as gerenciar
-    component [Acompanhar] as acompanhar
+    component [Analisar] as analisar
     component [Comercial] as comercial
 }
 
@@ -33,7 +33,7 @@ database "Supabase (SQL)" {
 actor "Solicitante" as ator_solicitante
 
 actor "Administrador" as ator_administrador
-actor "Gestor" as ator_gestor
+actor "RH" as ator_rh
 actor "Monitor" as ator_monitor
 actor "Comercial" as ator_comercial
 
@@ -48,8 +48,8 @@ fapi --> tabela_analises : "INSERT"
 
 ' EmpregaMais
 ator_administrador --> EmpregaMais : "Acesso total"
-ator_gestor --> gerenciar : "Gestão de candidatos"
-ator_monitor --> acompanhar : "Acompanhamento de empregados"
+ator_rh --> gerenciar : "Gestão de candidatos"
+ator_monitor --> analisar : "Acompanhamento de empregados"
 ator_comercial --> comercial : "Orçamento de solicitantes"
 
 gerenciar <-- sb : "GET"

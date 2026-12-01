@@ -1,0 +1,138 @@
+#integracaoView{
+  --bg:var(--bg-page); --header:var(--bg-card); --surface:var(--bg-card); --field:var(--bg-page); --border:var(--border-subtle);
+  --text:var(--text-primary); --text2:var(--text-secondary); --muted:var(--text-secondary); --brand:var(--red-primary); --brand-btn:var(--red-hover); --brand-soft:var(--red-light);
+  --ok:var(--status-concluido-text); --ok-bg:var(--status-concluido-bg); --ok-bd:var(--status-concluido-text);
+  --warn:var(--status-pendente-text); --warn-bg:var(--status-pendente-bg); --warn-bd:var(--status-pendente-text);
+  --bad:var(--status-recusado-text); --bad-bg:var(--status-recusado-bg); --bad-bd:var(--status-recusado-text); color-scheme:light; box-sizing:border-box;
+}
+body.dark-mode #integracaoView{color-scheme:dark}
+#integracaoView *{box-sizing:border-box}
+#integracaoView{margin:0}
+#integracaoView{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;min-height:100vh}
+#integracaoView a{color:inherit;text-decoration:none}
+#integracaoView button,#integracaoView input,#integracaoView select,#integracaoView textarea{font-family:inherit}
+#integracaoView input::placeholder,#integracaoView textarea::placeholder{color:var(--muted)}
+#integracaoView svg{flex:none}
+#integracaoView :focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+#integracaoView /* Barra superior */
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 32px;min-height:82px;padding:12px 32px;background:var(--header);border-bottom:1px solid var(--border)}
+#integracaoView .logo{display:flex;align-items:center;gap:10px;color:var(--brand);font-size:20px;font-weight:800;letter-spacing:-.02em}
+#integracaoView .tabs{display:flex;gap:32px;font-size:15px;font-weight:600}
+#integracaoView .tab{display:flex;align-items:center;gap:8px;color:var(--brand)}
+#integracaoView .user{display:flex;align-items:center;gap:10px;padding:6px 14px 6px 6px;background:var(--surface);border:1px solid var(--border);border-radius:12px}
+#integracaoView .avatar-adm{width:34px;height:34px;border-radius:8px;background:var(--brand-btn);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800}
+#integracaoView .eyebrow{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--brand)}
+#integracaoView .label-up{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+#integracaoView /* Estrutura */
+main{width:100%;max-width:1400px;margin:0 auto;padding:40px 32px 64px;display:flex;flex-direction:column;gap:24px}
+#integracaoView h1{margin:0;font-size:40px;line-height:44px;font-weight:800;letter-spacing:-.03em}
+#integracaoView h2{margin:0;font-size:16px;font-weight:700}
+#integracaoView .row{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
+#integracaoView .card{background:var(--surface);border:1px solid var(--border);border-radius:12px}
+#integracaoView /* Botões */
+.btn{height:42px;display:inline-flex;align-items:center;gap:8px;padding:0 16px;background:var(--header);border:1px solid var(--border);border-radius:8px;color:var(--text2);font-size:14px;font-weight:600;cursor:pointer}
+#integracaoView .btn:hover{border-color:#44546f}
+#integracaoView .btn.primary{background:var(--brand-btn);border-color:var(--brand);color:#fff;font-weight:700}
+#integracaoView .btn.primary:hover{background:#b91c1c}
+#integracaoView .icon-btn{width:32px;height:32px;display:flex;align-items:center;justify-content:center;background:var(--field);border:1px solid var(--border);border-radius:8px;color:var(--text-primary);cursor:pointer;padding:0}
+#integracaoView .icon-btn:hover{border-color:#44546f}
+#integracaoView .back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--text2);background:none;border:0;padding:0;cursor:pointer}
+#integracaoView /* Indicadores */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+#integracaoView .stat{padding:20px;height:112px;display:flex;flex-direction:column;justify-content:space-between}
+#integracaoView .stat .top-row{display:flex;justify-content:space-between;align-items:flex-start}
+#integracaoView .stat .name{font-size:13px;font-weight:600;color:var(--text2)}
+#integracaoView .stat .num{font-size:32px;line-height:32px;font-weight:800}
+#integracaoView .tile{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center}
+#integracaoView /* Badges */
+.badge{height:30px;white-space:nowrap;display:inline-flex;align-items:center;gap:8px;padding:0 10px;border-radius:6px;border:1px solid;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+#integracaoView .badge i{width:8px;height:8px;border-radius:999px;background:currentColor;display:block}
+#integracaoView .b-ok{color:var(--ok);background:var(--ok-bg);border-color:var(--ok-bd)}
+#integracaoView .b-warn{color:var(--warn);background:var(--warn-bg);border-color:var(--warn-bd)}
+#integracaoView .b-bad{color:var(--bad);background:var(--bad-bg);border-color:var(--bad-bd)}
+#integracaoView .b-neutral{color:var(--text2);background:var(--field);border-color:var(--border)}
+#integracaoView .pill{display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:6px;border:1px solid var(--border);background:var(--field);color:var(--text2);font-size:12px;font-weight:600;white-space:nowrap}
+#integracaoView /* Quem está em cada fase */
+.phases{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+#integracaoView .pcard{padding:16px;display:flex;flex-direction:column;gap:12px;min-height:132px}
+#integracaoView .pcard .foot{display:flex;align-items:center;justify-content:space-between;margin-top:auto}
+#integracaoView .mini{width:30px;height:30px;border-radius:999px;background:var(--brand-soft);color:var(--bad);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800}
+#integracaoView /* Tabela */
+.tbl-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:22px 24px}
+#integracaoView .filters{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+#integracaoView .search{position:relative;width:300px;max-width:100%}
+#integracaoView .search svg{position:absolute;left:12px;top:12px}
+#integracaoView .field{width:100%;height:40px;padding:0 12px;background:var(--field);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:13px}
+#integracaoView .search .field{padding-left:38px}
+#integracaoView .sel{position:relative}
+#integracaoView .sel select{appearance:none;-webkit-appearance:none;height:40px;padding:0 34px 0 12px;background:var(--field);border:1px solid var(--border);border-radius:8px;color:var(--text-primary);font-size:13px;font-weight:600}
+#integracaoView .sel svg{position:absolute;right:12px;top:14px;pointer-events:none}
+#integracaoView .scroll{overflow-x:auto}
+#integracaoView .grid-list{display:grid;grid-template-columns:2.1fr 1fr 1.8fr 1.5fr 2.3fr 1.6fr 1.1fr 44px;gap:16px;padding:16px 24px;border-top:1px solid var(--border);align-items:center;min-width:1240px}
+#integracaoView .grid-list.head{padding:14px 24px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+#integracaoView .grid-list.item{cursor:pointer}
+#integracaoView .grid-list.item:hover{background:var(--bg-page)}
+#integracaoView .avatar{border-radius:999px;background:var(--brand-soft);color:var(--bad);display:flex;align-items:center;justify-content:center;font-weight:800}
+#integracaoView .segs{display:flex;gap:3px}
+#integracaoView .seg{flex:1;height:6px;border-radius:3px;background:var(--border);overflow:hidden}
+#integracaoView .seg b{display:block;height:6px;background:var(--brand)}
+#integracaoView .sub{font-size:12px;color:var(--muted);margin-top:2px}
+#integracaoView .empty{padding:32px 24px;text-align:center;color:var(--muted);font-size:14px;border-top:1px solid var(--border)}
+#integracaoView /* Detalhe */
+.profile{padding:24px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:24px}
+#integracaoView .timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+#integracaoView .tl{text-align:left;color:inherit;padding:16px;display:flex;flex-direction:column;gap:12px;background:var(--surface);border:1px solid var(--border);border-radius:12px;cursor:pointer}
+#integracaoView .tl.cur{background:var(--red-light);border-color:var(--brand)}
+#integracaoView .tl.done{border-color:var(--ok-bd)}
+#integracaoView .tl.pend{border-color:var(--warn-bd)}
+#integracaoView .tl.picked{outline:2px solid var(--text-primary);outline-offset:2px}
+#integracaoView .tl .circle{width:32px;height:32px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;background:var(--field);color:var(--text2)}
+#integracaoView .tl .tag{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+#integracaoView .tl .meta{font-size:12px;color:var(--text2);border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:2px}
+#integracaoView .cols{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+#integracaoView .col-main{flex:2 1 640px;min-width:0;display:flex;flex-direction:column;gap:24px}
+#integracaoView .col-side{flex:1 1 340px;min-width:0;display:flex;flex-direction:column;gap:24px}
+#integracaoView .grid-act{display:grid;grid-template-columns:100px 3fr 1.6fr 210px;gap:16px;padding:16px 24px;border-top:1px solid var(--border);align-items:center;min-width:780px}
+#integracaoView .grid-act.head{padding:14px 24px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+#integracaoView .focus{border-top:1px solid var(--border);padding:16px 24px;background:var(--header);display:flex;flex-direction:column;gap:4px}
+#integracaoView .pad{padding:24px;display:flex;flex-direction:column;gap:20px}
+#integracaoView .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+#integracaoView .chip{min-width:104px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:var(--field);color:var(--text2);cursor:pointer}
+#integracaoView .chip .d{font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:6px}
+#integracaoView .chip .s{font-size:11px;color:var(--muted)}
+#integracaoView .chip.reg{border-color:var(--ok-bd);background:var(--ok-bg);color:var(--ok)}
+#integracaoView .chip.reg .s{color:var(--ok);font-weight:600}
+#integracaoView .chip.picked{border-color:var(--brand);background:var(--red-light);color:var(--text)}
+#integracaoView .chip.picked.reg{background:var(--status-concluido-bg);color:var(--ok)}
+#integracaoView .chip.next .s{color:var(--bad);font-weight:600}
+#integracaoView .fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+#integracaoView .flabel{display:flex;flex-direction:column;gap:6px}
+#integracaoView .flabel span{font-size:12px;font-weight:600;color:var(--text2)}
+#integracaoView textarea.field{height:auto;padding:10px 12px;line-height:20px;resize:vertical}
+#integracaoView .rec{background:var(--field);border:1px solid var(--border);border-radius:10px}
+#integracaoView .rec summary{list-style:none;cursor:pointer;padding:16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+#integracaoView .rec summary::-webkit-details-marker{display:none}
+#integracaoView .rec .body{padding:0 16px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+#integracaoView .rec .body p{margin:4px 0 0;font-size:13px;line-height:20px;color:var(--text-primary);white-space:pre-line}
+#integracaoView .dashed{border:1px dashed var(--border);border-radius:10px;padding:14px 16px;font-size:13px;color:var(--muted)}
+#integracaoView .scale{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#integracaoView .scale button{height:36px;background:var(--field);border:1px solid var(--border);border-radius:8px;color:var(--text-primary);font-size:14px;font-weight:700;cursor:pointer;padding:0}
+#integracaoView .scale button.on{background:var(--brand-btn);border-color:var(--brand);color:#fff}
+#integracaoView .alert{display:flex;gap:10px;padding:12px;background:var(--warn-bg);border:1px solid var(--warn-bd);border-radius:8px;color:var(--warn);font-size:12px;line-height:18px}
+#integracaoView .check{display:flex;align-items:flex-start;gap:12px;font-size:13px;line-height:20px;color:var(--text-primary);cursor:pointer}
+#integracaoView .check input{flex:0 0 18px;width:18px;height:18px;min-width:18px;min-height:18px;margin:1px 0 0;accent-color:var(--brand)}
+#integracaoView .stsel{position:relative;justify-self:start;padding-right:0}
+#integracaoView .stsel select{appearance:none;-webkit-appearance:none;background:transparent;color:inherit;border:0;font:inherit;letter-spacing:inherit;text-transform:uppercase;padding:0 18px 0 0;height:100%;width:156px;cursor:pointer;text-overflow:clip}
+#integracaoView .stsel select option{background:var(--bg-card);color:var(--text-primary);text-transform:none;letter-spacing:0;font-weight:600}
+#integracaoView .stsel svg{position:absolute;right:8px;top:50%;margin-top:-6px;pointer-events:none}
+#integracaoView /* Diálogos e aviso */
+dialog{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:24px;width:min(440px,92vw)}
+#integracaoView dialog::backdrop{background:rgba(2,6,23,.7)}
+#integracaoView dialog form{display:flex;flex-direction:column;gap:16px}
+#integracaoView dialog h3{margin:0;font-size:18px;font-weight:800}
+#integracaoView .actions{display:flex;justify-content:flex-end;gap:12px}
+#integracaoView #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 16px;font-size:13px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s}
+#integracaoView #toast.show{opacity:1}
+@media (max-width:720px){#integracaoView h1{font-size:32px;line-height:36px}
+#integracaoView main{padding:24px 16px 48px}
+#integracaoView .top{padding:12px 16px}}

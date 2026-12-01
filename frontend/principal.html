@@ -6,6 +6,7 @@
     <title>Gestão de Candidatos - EmpregaMais</title>
 
     <link rel="stylesheet" href="style_principal.css">
+    <link rel="stylesheet" href="integracao.css">
     <link rel="icon" href="ico.png">
    
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -281,7 +282,8 @@
         
         <ul class="nav-links" aria-label="Módulos do sistema">
             <li><button type="button" class="nav-tab active" data-module="gerenciar"><i class="fa-solid fa-users-gear"></i> Gerenciar</button></li>
-            <li><button type="button" class="nav-tab" data-module="acompanhar"><i class="fa-solid fa-route"></i> Acompanhar</button></li>
+            <li><button type="button" class="nav-tab" data-module="acompanhar"><i class="fa-solid fa-magnifying-glass-chart"></i> Analisar</button></li>
+            <li><button type="button" class="nav-tab" data-module="integracao"><i class="fa-solid fa-user-plus"></i> Integração</button></li>
             <li><button type="button" class="nav-tab" data-module="comercial"><i class="fa-solid fa-handshake"></i> Comercial</button></li>
         </ul>
 
@@ -290,8 +292,8 @@
                 <i class="fa-solid fa-moon"></i>
             </button>
             <div class="nav-profile" aria-label="Perfil conectado">
-                <div class="nav-avatar" id="avatar_usuario">RH</div>
-                <div class="nav-profile-copy"><span class="nav-profile-label">Conectado como</span><span id="nome_usuario">Recursos Humanos</span></div>
+                <div class="nav-avatar" id="avatar_usuario">USU</div>
+                <div class="nav-profile-copy"><span class="nav-profile-label">Conectado como</span><span id="nome_usuario">Usuário</span></div>
                 <button id="logoutBtn" class="nav-logout" title="Sair da conta" aria-label="Sair da conta">
                     <i class="fa-solid fa-right-from-bracket"></i>
                 </button>
@@ -333,7 +335,7 @@
     <div id="acompanharView" class="module-view" hidden>
         <main class="commercial-dashboard analysis-dashboard" data-analyses-endpoint="/acompanhar/analises" data-candidates-endpoint="/gerenciar/candidatos">
             <header class="commercial-heading">
-                <div><span class="commercial-eyebrow">RECRUTAMENTO E SELEÇÃO</span><h1>Acompanhar análises</h1><p>Consulte o andamento e os resultados das análises de currículos.</p></div>
+                <div><span class="commercial-eyebrow">RECRUTAMENTO E SELEÇÃO</span><h1>Análise de currículos</h1><p>Consulte o andamento e os resultados das análises de currículos.</p></div>
                 <div class="candidate-heading-actions"><button id="refreshAnalyses" class="commercial-refresh" type="button" title="Recarregar análises"><i class="fa-solid fa-rotate-right"></i><span>Atualizar</span></button></div>
             </header>
             <section class="quote-metrics analysis-metrics" aria-label="Resumo das análises">
@@ -377,6 +379,36 @@
         </main>
     </div>
 
+    <div id="integracaoView" class="module-view integration-view" hidden>
+        <main class="integration-main" id="view"></main>
+        <dialog id="dlg-add" aria-labelledby="dlg-add-t">
+            <form id="form-add" method="dialog">
+                <h3 id="dlg-add-t">Adicionar colaborador</h3>
+                <label class="flabel"><span>Nome</span><input class="field" id="add-nome" type="text" required placeholder="Nome completo"></label>
+                <label class="flabel"><span>Cargo</span>
+                    <span class="sel"><select id="add-cargo" class="field" style="width:100%"><option>Montador(a) de Proteção</option></select>
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+                </label>
+                <label class="flabel"><span>Data de início</span><input class="field" id="add-inicio" type="date" required></label>
+                <div class="actions">
+                    <button type="button" class="btn" data-close="dlg-add">Cancelar</button>
+                    <button type="submit" class="btn primary">Adicionar</button>
+                </div>
+            </form>
+        </dialog>
+        <dialog id="dlg-start" aria-labelledby="dlg-start-t">
+            <form id="form-start" method="dialog">
+                <h3 id="dlg-start-t">Alterar data de início</h3>
+                <label class="flabel"><span>Data de início</span><input class="field" id="start-inicio" type="date" required></label>
+                <div class="actions">
+                    <button type="button" class="btn" data-close="dlg-start">Cancelar</button>
+                    <button type="submit" class="btn primary">Salvar</button>
+                </div>
+            </form>
+        </dialog>
+        <div id="toast" role="status" aria-live="polite"></div>
+    </div>
+
     <div class="quote-detail-overlay" id="quoteDetail" hidden aria-hidden="true">
         <button class="quote-detail-backdrop" data-close-quote aria-label="Fechar detalhes"></button>
         <aside class="quote-detail-panel" role="dialog" aria-modal="true" aria-labelledby="quoteDetailTitle">
@@ -411,6 +443,7 @@
     <div id="toastContainer" class="toast-container"></div>
 
     <script type="module" src="comercial.js?v=20261126-ui4"></script>
-    <script type="module" src="gerenciaCandidatos.js?v=20261126-ui4"></script>
+    <script type="module" src="gerenciaCandidatos.js?v=20261201-rh-role"></script>
+    <script src="integracao.js" defer></script>
 </body>
 </html>
