@@ -6,6 +6,8 @@ import java.util.Optional;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.validation.annotation.Validated;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -83,10 +85,15 @@ public class AnaliseController {
     @PostMapping("/candidatos/{candidatoId}")
     public ResponseEntity<AnaliseResponseDTO> analisarCandidato(
         @PathVariable Long candidatoId,
-        @Valid @RequestBody(required = false) AnaliseCurriculoRequestDTO request
+        @Valid @RequestBody(required = false) AnaliseCurriculoRequestDTO request,
+        @AuthenticationPrincipal Jwt jwt
     ) {
         String criteriosRevisao = request == null ? null : request.criteriosRevisao();
-        Analise analise = analiseCurriculoService.analisarCandidato(candidatoId, criteriosRevisao);
+        Analise analise = analiseCurriculoService.analisarCandidato(
+            candidatoId,
+            criteriosRevisao,
+            jwt == null ? null : jwt.getTokenValue()
+        );
         return ResponseEntity.status(HttpStatus.CREATED).body(toDTO(analise));
     }
 

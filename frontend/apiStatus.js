@@ -8,7 +8,8 @@ const HISTORY_LIMIT = 5;
 const ENDPOINTS = [
     { id: 'candidatos', label: 'Candidatos', path: '/gerenciar/candidatos' },
     { id: 'orcamentos', label: 'Orçamentos', path: '/comercial/orcamentos' },
-    { id: 'analises', label: 'Análises', path: '/acompanhar/analises' }
+    { id: 'analises', label: 'Análises', path: '/acompanhar/analises' },
+    { id: 'integracao', label: 'Integração', path: '/integracao/estado' }
 ];
 
 const HTTP_HINTS = {
@@ -80,7 +81,8 @@ function setDataMode(mode) {
     renderFooter();
     renderPanel();
     window.dispatchEvent(new CustomEvent('empregamais:data-mode-change', { detail: { mode } }));
-    if (mode === 'real') checkApiStatus();
+    if (isIntegrationActive()) checkApiStatus(`${API_BASE_URL}/integracao/estado`);
+    else if (mode === 'real') checkApiStatus();
 }
 
 export function reportDataSource(name, source) {
@@ -206,8 +208,7 @@ function renderFooter() {
     const text = byId('apiStatusText');
     if (!indicator || !text) return;
 
-    const integracaoAtiva = document.querySelector('[data-module="integracao"].active');
-    if (integracaoAtiva || getDataMode() === 'mock') {
+    if (getDataMode() === 'mock' && !isIntegrationActive()) {
         indicator.className = 'api-status-indicator is-mock';
         text.textContent = 'Dados fictícios (mock)';
         return;
@@ -223,12 +224,16 @@ function renderFooter() {
     text.textContent = label;
 }
 
+function isIntegrationActive() {
+    return Boolean(document.querySelector('[data-module="integracao"].active'));
+}
+
 /* ---------- Painel ---------- */
 
 const info = (title, value, icon, mono = false) => `<div class="quote-detail-item"><span class="quote-detail-icon"><i class="fa-solid ${icon}"></i></span><div><small>${escapeHtml(title)}</small><strong${mono ? ' class="api-mono"' : ''}>${escapeHtml(value || 'Não informado')}</strong></div></div>`;
 
 function statePill() {
-    if (getDataMode() === 'mock') return ['status-visit', 'Mock ativo'];
+    if (getDataMode() === 'mock' && !isIntegrationActive()) return ['status-visit', 'Mock ativo'];
     return {
         checking: ['status-qualifying', 'Verificando'],
         online: ['status-won', 'Online'],
@@ -289,6 +294,7 @@ function renderPanel() {
             ${info('Candidatos', SOURCE_LABELS[sources.candidatos] || 'Ainda não carregado', 'fa-users')}
             ${info('Orçamentos', SOURCE_LABELS[sources.orcamentos] || 'Ainda não carregado', 'fa-file-invoice-dollar')}
             ${info('Análises', SOURCE_LABELS[sources.analises] || 'Ainda não carregado (abra a aba Analisar)', 'fa-magnifying-glass-chart')}
+            ${info('Integração', SOURCE_LABELS[sources.integracao] || 'Ainda não carregado (abra a aba Integração)', 'fa-user-plus')}
         </section>
         <section class="quote-detail-section"><h3><i class="fa-solid fa-satellite-dish"></i> Conexão</h3>
             ${info('URL base', API_BASE_URL, 'fa-link', true)}
@@ -323,7 +329,7 @@ async function loadSession() {
         const current = data?.session;
         state.session = current ? {
             email: current.user?.email,
-            role: current.user?.app_metadata?.role ?? current.user?.user_metadata?.role,
+            role: current.user?.app_metadata?.role,
             expiresAt: current.expires_at ? current.expires_at * 1000 : null
         } : null;
     } catch {

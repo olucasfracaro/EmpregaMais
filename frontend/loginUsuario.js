@@ -10,8 +10,7 @@ async function autenticar(email, senha) {
         throw new Error("E-mail ou senha inválidos");
     }
 
-    const role = data.session?.user?.app_metadata?.role
-        ?? data.session?.user?.user_metadata?.role;
+    const role = data.session?.user?.app_metadata?.role;
 
     if (!Object.values(ROLES).includes(role)) {
         await supabase.auth.signOut();

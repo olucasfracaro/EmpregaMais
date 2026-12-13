@@ -34,17 +34,20 @@ public class AnaliseCurriculoService {
     private final AnaliseService analiseService;
     private final RestClient restClient;
     private final String supabaseUrl;
+    private final String supabaseAnonKey;
     private final String pythonApiUrl;
 
     public AnaliseCurriculoService(
         CandidatoService candidatoService,
         AnaliseService analiseService,
         @Value("${supabase.url}") String supabaseUrl,
+        @Value("${supabase.anon-key:}") String supabaseAnonKey,
         @Value("${app.python-api-url:http://localhost:8000}") String pythonApiUrl
     ) {
         this.candidatoService = candidatoService;
         this.analiseService = analiseService;
         this.supabaseUrl = supabaseUrl.replaceAll("/+$", "");
+        this.supabaseAnonKey = supabaseAnonKey;
         this.pythonApiUrl = pythonApiUrl.replaceAll("/+$", "");
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofSeconds(8));
@@ -52,7 +55,14 @@ public class AnaliseCurriculoService {
         this.restClient = RestClient.builder().requestFactory(requestFactory).build();
     }
 
-    public Analise analisarCandidato(Long candidatoId, String criteriosRevisao) {
+    public Analise analisarCandidato(Long candidatoId, String criteriosRevisao, String accessToken) {
+        if (!StringUtils.hasText(accessToken)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sessão inválida para acessar o currículo.");
+        }
+        if (!StringUtils.hasText(supabaseAnonKey)) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "A chave pública do Supabase não está configurada.");
+        }
+
         Candidato candidato = candidatoService.buscarCandidatoPorId(candidatoId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Candidato não encontrado."));
         String caminhoCurriculo = candidato.getCurriculoPath();
@@ -73,7 +83,7 @@ public class AnaliseCurriculoService {
         analise = analiseService.criarAnalise(analise);
 
         try {
-            byte[] pdf = baixarCurriculo(uriArquivo);
+            byte[] pdf = baixarCurriculo(uriArquivo, accessToken);
             Map<String, Object> resultado = solicitarAnalise(pdf, nomeArquivo, criteriosRevisao);
             analise.setResultado(resultado);
             analise.setStatus("CONCLUIDA");
@@ -92,8 +102,13 @@ public class AnaliseCurriculoService {
         return analiseService.atualizarAnalise(analise);
     }
 
-    private byte[] baixarCurriculo(URI uri) {
-        byte[] conteudo = restClient.get().uri(uri).retrieve().body(byte[].class);
+    private byte[] baixarCurriculo(URI uri, String accessToken) {
+        byte[] conteudo = restClient.get()
+            .uri(uri)
+            .header("apikey", supabaseAnonKey)
+            .header("Authorization", "Bearer " + accessToken)
+            .retrieve()
+            .body(byte[].class);
         if (conteudo == null || conteudo.length == 0) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "O arquivo do currículo está vazio.");
         }
@@ -164,7 +179,7 @@ public class AnaliseCurriculoService {
         String caminhoCodificado = java.util.Arrays.stream(partes)
             .map(parte -> UriUtils.encodePathSegment(parte, StandardCharsets.UTF_8))
             .collect(java.util.stream.Collectors.joining("/"));
-        return URI.create(supabaseUrl + "/storage/v1/object/public/curriculos/" + caminhoCodificado);
+        return URI.create(supabaseUrl + "/storage/v1/object/curriculos/" + caminhoCodificado);
     }
 
     private String nomeArquivo(String caminho) {

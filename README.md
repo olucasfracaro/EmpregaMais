@@ -51,15 +51,20 @@ PDF para o serviço Python e grava o resultado no banco. O PostgreSQL/Supabase
 continua sendo um serviço externo.
 
 1. Copie `.env.example` para `.env` e preencha as credenciais do banco Supabase,
-   além do usuário e senha do Swagger.
-2. Rode `docker compose up --build -d` na raiz do repositório.
-3. A API Spring fica disponível em `http://localhost:8080` por padrão. O
+   a URL e a chave pública da própria instância, além do usuário e senha do
+   Swagger. O passo a passo para criar o projeto, aplicar todas as migrações e
+   configurar as policies e o bucket está em
+   [docs/INSTANCIA_EMPRESA.md](docs/INSTANCIA_EMPRESA.md).
+2. Aplique todas as migrações de `supabase/migrations` no projeto novo com o
+   Supabase CLI antes de iniciar a API.
+3. Rode `docker compose up --build -d` na raiz do repositório.
+4. A API Spring fica disponível em `http://localhost:8080` por padrão. O
    endpoint `/health` verifica o Spring; `/health` na rede interna verifica o
    serviço Python.
-4. Em produção, publique a porta configurada por `API_PORT` atrás de um proxy
+5. Em produção, publique a porta configurada por `API_PORT` atrás de um proxy
    HTTPS. Configure `FRONTEND_URL` e `CORS_ALLOWED_ORIGINS` com o domínio real
    do frontend.
-5. Para manter o frontend na Vercel, defina `VERCEL_API_URL` com a URL HTTPS
+6. Para manter o frontend na Vercel, defina `VERCEL_API_URL` com a URL HTTPS
    pública do Spring durante o build da Vercel. A API Python não precisa de uma
    URL pública: o Spring a acessa pelo nome interno `python-api`.
 
@@ -89,8 +94,8 @@ precisa permitir requisições CORS originadas pelo domínio publicado na Vercel
 1. O sistema cadastra candidatos e currículos.
 2. Na ficha do candidato em Gerenciar, a ação **Analisar currículo** solicita a
    análise ao Spring Boot.
-3. O Spring baixa o PDF público do bucket Supabase, envia-o para `POST /analisar`
-   na API Python e persiste o resultado em `analise_curriculo`.
+3. O Spring baixa o PDF privado do bucket Supabase com o token da sessão, envia-o
+   para `POST /analisar` na API Python e persiste o resultado em `analise_curriculo`.
 4. A tela Analisar consulta `GET /acompanhar/analises` e mostra o resultado,
    status e datas da execução.
 

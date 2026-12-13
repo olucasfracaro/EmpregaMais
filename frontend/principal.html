@@ -6,7 +6,6 @@
     <title>Gestão de Candidatos - EmpregaMais</title>
 
     <link rel="stylesheet" href="style_principal.css">
-    <link rel="stylesheet" href="integracao.css">
     <link rel="icon" href="ico.png">
    
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -380,15 +379,12 @@
     </div>
 
     <div id="integracaoView" class="module-view integration-view" hidden>
-        <main class="integration-main" id="view"></main>
+        <main class="commercial-dashboard integration-main" id="view"></main>
         <dialog id="dlg-add" aria-labelledby="dlg-add-t">
             <form id="form-add" method="dialog">
                 <h3 id="dlg-add-t">Adicionar colaborador</h3>
                 <label class="flabel"><span>Nome</span><input class="field" id="add-nome" type="text" required placeholder="Nome completo"></label>
-                <label class="flabel"><span>Cargo</span>
-                    <span class="sel"><select id="add-cargo" class="field" style="width:100%"><option>Montador(a) de Proteção</option></select>
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
-                </label>
+                <label class="flabel"><span>Cargo</span><input class="field" id="add-cargo" type="text" list="cargo-options" required placeholder="Selecione ou digite um cargo"><datalist id="cargo-options"></datalist></label>
                 <label class="flabel"><span>Data de início</span><input class="field" id="add-inicio" type="date" required></label>
                 <div class="actions">
                     <button type="button" class="btn" data-close="dlg-add">Cancelar</button>
@@ -444,6 +440,6 @@
 
     <script type="module" src="comercial.js?v=20261126-ui4"></script>
     <script type="module" src="gerenciaCandidatos.js?v=20261201-rh-role"></script>
-    <script src="integracao.js" defer></script>
+    <script type="module" src="integracao.js"></script>
 </body>
 </html>

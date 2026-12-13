@@ -4,6 +4,7 @@
 !.env.example
 .vercel
 node_modules
+frontend/config.local.js
 api/target
 api/.mvn/wrapper/maven-wrapper.jar
 python/__pycache__

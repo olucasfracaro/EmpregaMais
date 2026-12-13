@@ -1,3 +1,7 @@
+import { API_BASE_URL } from "./config.js";
+import { authenticatedFetch } from "./auth.js";
+import { reportDataSource } from "./apiStatus.js";
+
 (function () {
 'use strict';
 
@@ -53,8 +57,6 @@ var CHECKLIST = [
   'As necessidades de capacitação ainda pendentes foram encaminhadas.',
   'O colaborador recebeu orientação sobre os próximos passos e expectativas.'
 ];
-var CARGO = 'Montador(a) de Proteção';
-
 /* ---------- Ícones ---------- */
 var IC = {
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
@@ -90,40 +92,74 @@ function initials(name) { var p = name.trim().split(/\s+/); return ((p[0] || '')
 function phaseOf(day) { var d = Math.min(Math.max(day, 1), 90); for (var i = 0; i < PHASES.length; i++) if (d <= PHASES[i].to) return PHASES[i]; return PHASES[5]; }
 function actId(p, i) { return 'p' + p.n + 'a' + i; }
 
-/* ---------- Dados (salvos neste navegador) ---------- */
-var KEY = 'empregamais-integracao-v1';
-var S;
-function seedDone(startISO, except) {
-  var day = diffDays(today0(), parseISO(startISO)) + 1, done = {};
-  PHASES.forEach(function (p) { p.acts.forEach(function (a, i) { if (a.t < day) done[actId(p, i)] = true; }); });
-  (except || []).forEach(function (id) { delete done[id]; });
-  return done;
+/* ---------- Estado persistido na API ---------- */
+var S = { emps: [], cargos: [], done: {}, recs: {}, evals: {}, checks: {}, st: {} };
+var saveQueue = Promise.resolve();
+function normalizeState(state) {
+  if (!state || typeof state !== 'object' || Array.isArray(state)) {
+    throw new Error('A API retornou um estado de integração inválido.');
+  }
+  var emps = Array.isArray(state.emps) ? state.emps : [];
+  var cargos = [];
+  (Array.isArray(state.cargos) ? state.cargos : []).concat(emps.map(function (emp) { return emp && emp.cargo; }))
+    .forEach(function (cargo) {
+      if (typeof cargo !== 'string') return;
+      var nome = cargo.trim();
+      if (nome && !cargos.some(function (existente) { return existente.toLocaleLowerCase() === nome.toLocaleLowerCase(); })) {
+        cargos.push(nome);
+      }
+    });
+  return {
+    emps: emps,
+    cargos: cargos,
+    done: state.done && typeof state.done === 'object' ? state.done : {},
+    recs: state.recs && typeof state.recs === 'object' ? state.recs : {},
+    evals: state.evals && typeof state.evals === 'object' ? state.evals : {},
+    checks: state.checks && typeof state.checks === 'object' ? state.checks : {},
+    st: state.st && typeof state.st === 'object' ? state.st : {}
+  };
 }
-function seed() {
-  var s = { emps: [], done: {}, recs: {}, evals: {}, checks: {} };
-  [{ id: 'carlos', nome: 'Carlos Almeida', inicio: '2026-12-01' },
-   { id: 'manoel', nome: 'Manoel Souza', inicio: '2026-11-16', except: ['p1a4'] },
-   { id: 'rafael', nome: 'Rafael Lima', inicio: '2026-10-25' }].forEach(function (e) {
-    s.emps.push({ id: e.id, nome: e.nome, cargo: CARGO, inicio: e.inicio });
-    s.done[e.id] = seedDone(e.inicio, e.except);
-    s.recs[e.id] = []; s.evals[e.id] = {}; s.checks[e.id] = [];
+async function loadState() {
+  var response = await authenticatedFetch(API_BASE_URL + '/integracao/estado');
+  if (!response.ok) throw new Error('Não foi possível carregar os dados da integração (HTTP ' + response.status + ').');
+  return normalizeState(await response.json());
+}
+function persist() {
+  var body = JSON.stringify(S);
+  var save = saveQueue.catch(function () {}).then(async function () {
+    var response = await authenticatedFetch(API_BASE_URL + '/integracao/estado', {
+      method: 'PUT',
+      body: body
+    });
+    if (!response.ok) throw new Error('Não foi possível salvar os dados da integração (HTTP ' + response.status + ').');
   });
-  s.recs.manoel.push({ marco: 15, data: '2026-11-30',
-    fortes: 'Participou das apresentações com interesse e seguiu as orientações de segurança.',
-    desenv: 'Reforçar o reconhecimento dos componentes usados no setor.',
-    acoes: 'Acompanhar o tutor na identificação orientada de componentes.',
-    retorno: 'Sem dúvidas pendentes; pediu mais prática nas próximas semanas.',
-    resp: 'Tutor, até 15/12/2026', rev: '15/12/2026 (marco do dia 30)' });
-  s.checks.manoel[0] = true; s.checks.rafael[0] = true;
-  return s;
+  saveQueue = save;
+  return save;
 }
-function load() {
-  try { var raw = localStorage.getItem(KEY); if (raw) return JSON.parse(raw); } catch (e) {}
-  return seed();
+function renderCargoOptions() {
+  var options = document.getElementById('cargo-options');
+  if (options) options.innerHTML = S.cargos.map(function (cargo) {
+    return '<option value="' + esc(cargo) + '"></option>';
+  }).join('');
 }
-function persist() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
-S = load();
-S.st = S.st || {};
+function lembrarCargo(cargo) {
+  var existente = S.cargos.find(function (item) { return item.toLocaleLowerCase() === cargo.toLocaleLowerCase(); });
+  if (existente) return existente;
+  S.cargos.push(cargo);
+  return cargo;
+}
+function snapshotState() { return JSON.parse(JSON.stringify(S)); }
+async function commitState(previous) {
+  try {
+    await persist();
+    return true;
+  } catch (error) {
+    S = previous;
+    console.error('Erro ao salvar os dados da integração.', error);
+    toast('Não foi possível salvar. Verifique a conexão e tente novamente.');
+    return false;
+  }
+}
 
 /* ---------- Cálculos por colaborador ---------- */
 var STATUS_ATIV = {
@@ -172,7 +208,7 @@ var D = { id: null, phase: null, marco: null, draft: {} };
 
 /* ---------- Tela: lista ---------- */
 function statCard(name, num, tileBg, tileColor, icon) {
-  return '<div class="card stat"><div class="top-row"><span class="name">' + name + '</span><div class="tile" style="background:' + tileBg + ';color:' + tileColor + '">' + ic(icon, 16) + '</div></div><div class="num">' + num + '</div></div>';
+  return '<article class="quote-metric"><div class="top-row"><span class="name">' + name + '</span><div class="tile" style="background:' + tileBg + ';color:' + tileColor + '">' + ic(icon, 16) + '</div></div><strong class="num">' + num + '</strong></article>';
 }
 function rowsHTML() {
   var q = qText.trim().toLowerCase();
@@ -212,17 +248,17 @@ function viewList() {
   }).join('');
   var faseOpts = '<option value="">Todas as fases</option>' + PHASES.map(function (p) { return '<option value="' + p.n + '"' + (String(p.n) === qFase ? ' selected' : '') + '>' + p.n + ' · ' + p.name + '</option>'; }).join('');
   var stOpts = ['', 'No prazo', 'Atenção', 'Atrasado', 'Concluído'].map(function (s) { return '<option value="' + s + '"' + (s === qStatus ? ' selected' : '') + '>' + (s || 'Todos os status') + '</option>'; }).join('');
-  return '<div class="row"><div style="display:flex;flex-direction:column;gap:6px"><div class="eyebrow">Recursos humanos · Integração</div><h1>Integração de colaboradores</h1></div>' +
-    '<button type="button" class="btn primary" data-act="add">' + ic('plus', 15, 2.5) + 'Adicionar colaborador</button></div>' +
-    '<div class="stats">' +
+  return '<header class="commercial-heading"><div><span class="commercial-eyebrow">RECURSOS HUMANOS</span><h1>Integração de colaboradores</h1><p>Acompanhe o desempenho e relatórios de colaboradores</p></div>' +
+    '<button type="button" class="btn primary" data-act="add">' + ic('plus', 15, 2.5) + 'Adicionar colaborador</button></header>' +
+    '<section class="quote-metrics" aria-label="Resumo da integração">' +
       statCard('Em integração', ativos.length, 'var(--brand-soft)', 'var(--brand)', 'users') +
       statCard('Marcos nos próximos 14 dias', marcos14, 'var(--warn-bg)', 'var(--warn)', 'clock') +
       statCard('Com atividade atrasada', atrasados, 'var(--bad-bg)', 'var(--bad)', 'alert') +
       statCard('Na consolidação (dias 76–90)', consol, 'var(--ok-bg)', 'var(--ok)', 'check') +
-    '</div>' +
+    '</section>' +
     '<section style="display:flex;flex-direction:column;gap:12px"><h2>Quem está em cada fase</h2><div class="phases">' + cards + '</div></section>' +
-    '<div class="card" style="overflow:hidden"><div class="tbl-head"><div style="font-size:16px;font-weight:700">Colaboradores</div>' +
-      '<div class="filters"><div class="search">' + ic('search', 16, 2, 'var(--text-primary)') + '<input class="field" id="f-q" type="text" aria-label="Buscar colaborador" placeholder="Buscar nome ou cargo" value="' + esc(qText) + '"></div>' +
+    '<div class="quote-panel integration-table"><div class="quote-toolbar tbl-head"><div><h2>Colaboradores</h2></div>' +
+      '<div class="quote-controls filters"><label class="quote-search search">' + ic('search', 16, 2, 'var(--text-primary)') + '<input id="f-q" type="search" aria-label="Buscar colaborador" placeholder="Buscar nome ou cargo" value="' + esc(qText) + '"></label>' +
       '<div class="sel"><select id="f-fase" aria-label="Filtrar por fase">' + faseOpts + '</select>' + ic('chev', 12, 2.5, 'var(--text-secondary)') + '</div>' +
       '<div class="sel"><select id="f-status" aria-label="Filtrar por status">' + stOpts + '</select>' + ic('chev', 12, 2.5, 'var(--text-secondary)') + '</div></div></div>' +
       '<div class="scroll"><div class="grid-list head"><span>Colaborador</span><span>Início</span><span>Progresso</span><span>Fase</span><span>Atividade atual</span><span>Próximo marco</span><span>Status</span><span></span></div><div id="rows">' + rowsHTML() + '</div></div></div>';
@@ -312,7 +348,7 @@ function viewDetail(id) {
   '<div class="cols"><div class="col-main">' +
     '<div class="card" style="overflow:hidden"><div style="padding:22px 24px;display:flex;flex-direction:column;gap:6px"><div class="eyebrow">' + (D.phase === curN ? 'Fase atual' : 'Fase ' + sp.n) + ' · Dias ' + sp.from + '–' + sp.to + '</div><div style="font-size:20px;font-weight:800;letter-spacing:-.02em">' + sp.name + '</div><div style="font-size:13px;line-height:20px;color:var(--muted)">Objetivo: ' + sp.obj + '</div></div>' +
       '<div class="scroll"><div class="grid-act head"><span>Quando</span><span>Atividade</span><span>Responsável sugerido</span><span>Status</span></div>' + acts + '</div>' +
-      '<div class="focus"><div class="label-up">Foco para ' + CARGO + ' nesta fase</div><div style="font-size:14px;line-height:20px;color:var(--text-primary)">' + sp.foco + '</div></div></div>' +
+      '<div class="focus"><div class="label-up">Foco para ' + esc(e.cargo) + ' nesta fase</div><div style="font-size:14px;line-height:20px;color:var(--text-primary)">' + sp.foco + '</div></div></div>' +
     '<div class="card pad" id="feedback"><div><div style="font-size:16px;font-weight:700">Registro de feedback</div><div class="chips">' + chips + '</div></div>' +
       '<div class="fgrid"><label class="flabel"><span>Colaborador / cargo</span><input class="field" type="text" readonly value="' + esc(e.nome + ' · ' + e.cargo) + '" style="color:var(--muted)"></label><label class="flabel"><span>Data / etapa</span><input class="field" type="text" readonly value="' + esc(etapa) + '" style="color:var(--muted)"></label></div>' +
       '<div class="fgrid">' + field('Pontos fortes observados', 'fortes', 'ta', 'Comportamentos e entregas concretas', dr.fortes) + field('Pontos a desenvolver', 'desenv', 'ta', 'Competências ou rotinas que precisam de reforço', dr.desenv) + field('Ações combinadas', 'acoes', 'ta', 'Treinamento, acompanhamento ou prática orientada', dr.acoes) + field('Retorno do colaborador', 'retorno', 'ta', 'Dúvidas, percepção da integração e apoio necessário', dr.retorno) + '</div>' +
@@ -329,7 +365,9 @@ function viewDetail(id) {
 
 /* ---------- Roteamento e renderização ---------- */
 var view = document.getElementById('view');
+var stateReady = false;
 function route() {
+  if (!stateReady) return;
   var h = location.hash || '#/', m = h.match(/^#\/c\/(.+)$/);
   if (h === '#feedback') return;
   if (m) { view.innerHTML = viewDetail(decodeURIComponent(m[1])); }
@@ -347,45 +385,68 @@ function toast(msg) { var t = document.getElementById('toast'); t.textContent = 
 
 window.addEventListener('hashchange', route);
 
-view.addEventListener('click', function (ev) {
+view.addEventListener('click', async function (ev) {
   var t = ev.target.closest('[data-act],[data-open]');
   if (!t) return;
   if (t.hasAttribute('data-open')) { if (ev.target.closest('a,button')) return; location.hash = '#/c/' + t.getAttribute('data-open'); return; }
   var act = t.getAttribute('data-act'), e = curEmp();
-  if (act === 'add') { document.getElementById('add-nome').value = ''; document.getElementById('add-inicio').value = toISO(today0()); document.getElementById('dlg-add').showModal(); return; }
+  if (act === 'add') {
+    document.getElementById('add-nome').value = '';
+    document.getElementById('add-cargo').value = '';
+    renderCargoOptions();
+    document.getElementById('add-inicio').value = toISO(today0());
+    document.getElementById('dlg-add').showModal();
+    return;
+  }
   if (!e) return;
   if (act === 'goto-feedback') { ev.preventDefault(); document.getElementById('feedback').scrollIntoView({ behavior: 'smooth' }); return; }
   if (act === 'phase') { D.phase = +t.getAttribute('data-n'); rerender(); }
   else if (act === 'marco') { D.marco = +t.getAttribute('data-n'); rerender(); }
-  else if (act === 'scale') { var ind = t.getAttribute('data-ind'), n = +t.getAttribute('data-n'); var ev2 = (S.evals[e.id] = S.evals[e.id] || {}); var mm = (ev2[D.marco] = ev2[D.marco] || {}); if (mm[ind] === n) delete mm[ind]; else mm[ind] = n; persist(); rerender(); }
+  else if (act === 'scale') {
+    var previous = snapshotState(), ind = t.getAttribute('data-ind'), n = +t.getAttribute('data-n');
+    var ev2 = (S.evals[e.id] = S.evals[e.id] || {}), mm = (ev2[D.marco] = ev2[D.marco] || {});
+    if (mm[ind] === n) delete mm[ind]; else mm[ind] = n;
+    await commitState(previous); rerender();
+  }
   else if (act === 'clear') { D.draft = {}; rerender(); }
   else if (act === 'save') {
     var d = D.draft;
     if (!(d.fortes || d.desenv || d.acoes || d.retorno || d.resp || d.rev)) { toast('Preencha ao menos um campo para salvar o registro.'); return; }
+    var previous = snapshotState();
     S.recs[e.id] = S.recs[e.id] || [];
     S.recs[e.id].push({ marco: D.marco, data: toISO(today0()), fortes: d.fortes || '', desenv: d.desenv || '', acoes: d.acoes || '', retorno: d.retorno || '', resp: d.resp || '', rev: d.rev || '' });
-    persist(); D.draft = {}; rerender(); toast('Registro do marco de ' + D.marco + ' dias salvo.');
+    if (await commitState(previous)) {
+      D.draft = {}; rerender(); toast('Registro do marco de ' + D.marco + ' dias salvo.');
+    } else {
+      rerender();
+    }
   }
   else if (act === 'start') { document.getElementById('start-inicio').value = e.inicio; document.getElementById('dlg-start').showModal(); }
   else if (act === 'remove') {
     if (confirm('Remover ' + e.nome + ' da integração? Os registros dele(a) também serão apagados.')) {
+      var previous = snapshotState();
       S.emps = S.emps.filter(function (x) { return x.id !== e.id; });
       delete S.done[e.id]; delete S.st[e.id]; delete S.recs[e.id]; delete S.evals[e.id]; delete S.checks[e.id];
-      persist(); D.id = null; location.hash = '#/';
+      if (await commitState(previous)) { D.id = null; location.hash = '#/'; }
+      else rerender();
     }
   }
 });
-view.addEventListener('change', function (ev) {
+view.addEventListener('change', async function (ev) {
   var t = ev.target;
   if (t.id === 'f-fase') { qFase = t.value; document.getElementById('rows').innerHTML = rowsHTML(); }
   else if (t.id === 'f-status') { qStatus = t.value; document.getElementById('rows').innerHTML = rowsHTML(); }
   else if (t.getAttribute && t.getAttribute('data-act') === 'setst') {
     var e0 = curEmp(); if (!e0) return;
-    S.st[e0.id] = S.st[e0.id] || {}; S.st[e0.id][t.getAttribute('data-id')] = t.value; persist(); rerender();
+    var previous = snapshotState();
+    S.st[e0.id] = S.st[e0.id] || {}; S.st[e0.id][t.getAttribute('data-id')] = t.value;
+    await commitState(previous); rerender();
   }
   else if (t.getAttribute && t.getAttribute('data-act') === 'check') {
     var e = curEmp(); if (!e) return;
-    S.checks[e.id] = S.checks[e.id] || []; S.checks[e.id][+t.getAttribute('data-k')] = t.checked; persist(); rerender();
+    var previous = snapshotState();
+    S.checks[e.id] = S.checks[e.id] || []; S.checks[e.id][+t.getAttribute('data-k')] = t.checked;
+    await commitState(previous); rerender();
   }
 });
 view.addEventListener('input', function (ev) {
@@ -397,20 +458,52 @@ view.addEventListener('input', function (ev) {
 document.addEventListener('click', function (ev) {
   var c = ev.target.closest('[data-close]'); if (c) document.getElementById(c.getAttribute('data-close')).close();
 });
-document.getElementById('form-add').addEventListener('submit', function (ev) {
+document.getElementById('form-add').addEventListener('submit', async function (ev) {
   ev.preventDefault();
-  var nome = document.getElementById('add-nome').value.trim(), ini = document.getElementById('add-inicio').value;
-  if (!nome || !ini) return;
+  var nome = document.getElementById('add-nome').value.trim();
+  var cargoDigitado = document.getElementById('add-cargo').value.trim();
+  var ini = document.getElementById('add-inicio').value;
+  if (!nome || !cargoDigitado || !ini) return;
   var id = 'e' + Date.now().toString(36);
-  S.emps.push({ id: id, nome: nome, cargo: document.getElementById('add-cargo').value, inicio: ini });
+  var previous = snapshotState();
+  var cargo = lembrarCargo(cargoDigitado);
+  S.emps.push({ id: id, nome: nome, cargo: cargo, inicio: ini });
   S.done[id] = {}; S.recs[id] = []; S.evals[id] = {}; S.checks[id] = [];
-  persist(); document.getElementById('dlg-add').close(); rerender(); toast(nome + ' foi adicionado(a) ao plano de integração.');
+  if (await commitState(previous)) {
+    document.getElementById('dlg-add').close(); rerender(); toast(nome + ' foi adicionado(a) ao plano de integração.');
+  } else {
+    rerender();
+  }
 });
-document.getElementById('form-start').addEventListener('submit', function (ev) {
+document.getElementById('form-start').addEventListener('submit', async function (ev) {
   ev.preventDefault();
   var e = curEmp(), v = document.getElementById('start-inicio').value; if (!e || !v) return;
-  e.inicio = v; persist(); document.getElementById('dlg-start').close(); D.id = null; rerender(); toast('Data de início atualizada.');
+  var previous = snapshotState();
+  e.inicio = v;
+  if (await commitState(previous)) {
+    document.getElementById('dlg-start').close(); D.id = null; rerender(); toast('Data de início atualizada.');
+  } else {
+    rerender();
+  }
 });
 
-route();
+async function initialize() {
+  stateReady = false;
+  view.innerHTML = '<div class="analysis-notice" role="status">Carregando dados da integração...</div>';
+  window.dispatchEvent(new CustomEvent('empregamais:check-api-status', {
+    detail: { endpoint: API_BASE_URL + '/integracao/estado' }
+  }));
+  try {
+    S = await loadState();
+    stateReady = true;
+    reportDataSource('integracao', 'api');
+    route();
+  } catch (error) {
+    console.error('Erro ao carregar os dados da integração.', error);
+    reportDataSource('integracao', 'erro');
+    view.innerHTML = '<div class="analysis-notice" role="alert">Não foi possível carregar os dados da integração. Verifique a conexão com a API e tente novamente.</div>';
+  }
+}
+
+window.addEventListener('empregamais:load-integration', initialize);
 })();

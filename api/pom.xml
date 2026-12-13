@@ -112,7 +112,9 @@
 						<configuration>
 							<target>
 								<copy todir="${project.build.outputDirectory}/static" overwrite="true">
-									<fileset dir="${project.basedir}/../frontend" />
+									<fileset dir="${project.basedir}/../frontend">
+										<exclude name="config.local.js" />
+									</fileset>
 								</copy>
 							</target>
 						</configuration>

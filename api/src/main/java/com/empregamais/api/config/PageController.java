@@ -9,7 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 @Controller
 public class PageController {
 
-    @Value("${app.frontend-url:https://empregamais-ten.vercel.app}")
+    @Value("${app.frontend-url}")
     private String frontendUrl;
 
     public PageController() {}

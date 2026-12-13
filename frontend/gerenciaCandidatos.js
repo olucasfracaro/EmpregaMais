@@ -1,4 +1,4 @@
-import { API_BASE_URL, SUPABASE_URL } from './config.js';
+import { API_BASE_URL } from './config.js';
 import { authenticatedFetch, requireValidSession, supabase, ROLES } from './auth.js?v=20261201-rh-role';
 import { getDataMode, reportDataSource, registerDiagnostics, checkApiStatus } from './apiStatus.js?v=20261201-tab-mock';
 
@@ -67,7 +67,6 @@ let candidatos = [];
 
 const alteracoesPendentes = new Map();
 const exclusoesPendentes = new Map();
-const curriculoBaseUrl = 'https://kampbrxrosxtspcmgewr.supabase.co/storage/v1/object/public/curriculos/';
 let fonteCandidatos = 'api';
 let gerenciarHabilitado = false;
 const usandoDadosFicticios = () => fonteCandidatos === 'mock' || fonteCandidatos === 'fallback';
@@ -824,18 +823,16 @@ function obterCaminhoStorage(caminhoOriginal) {
         .replace(/^curriculos\//i, '');
 }
 
-function obterCurriculoUrl(caminhoOriginal) {
+async function obterCurriculoUrl(caminhoOriginal) {
     const caminho = obterCaminhoStorage(caminhoOriginal);
     if (!caminho) return null;
 
-    const caminhoCodificado = caminho
-        .split('/')
-        .map(encodeURIComponent)
-        .join('/');
+    const { data, error } = await supabase.storage
+        .from('curriculos')
+        .createSignedUrl(caminho, 300);
+    if (error) throw error;
 
-    const baseUrl = SUPABASE_URL.replace(/\/+$/, '');
-
-    return `${baseUrl}/storage/v1/object/public/curriculos/${caminhoCodificado}`;
+    return data.signedUrl;
 }
 
 function formatarTamanhoArquivo(bytes) {
@@ -860,10 +857,11 @@ function curriculoEhImagem(caminho) {
 
 async function atualizarTamanhoCurriculo(candidate) {
     if (usandoDadosFicticios()) return;
-    const fileUrl = obterCurriculoUrl(candidate.curriculoPath);
-    if (!fileUrl) return;
 
     try {
+        const fileUrl = await obterCurriculoUrl(candidate.curriculoPath);
+        if (!fileUrl) return;
+
         const response = await fetch(fileUrl, { method: 'HEAD' });
         if (!response.ok) throw new Error(`Erro ao consultar currículo: ${response.status}`);
 
@@ -888,7 +886,7 @@ async function atualizarTamanhoCurriculo(candidate) {
     }
 }
 
-window.simulatePdfAction = function(action) {
+window.simulatePdfAction = async function(action) {
     if (!activeCandidateId) return;
 
     if (usandoDadosFicticios()) {
@@ -901,7 +899,14 @@ window.simulatePdfAction = function(action) {
 
     if (!candidate) return;
 
-    const fileUrl = obterCurriculoUrl(candidate.curriculoPath);
+    let fileUrl;
+    try {
+        fileUrl = await obterCurriculoUrl(candidate.curriculoPath);
+    } catch (error) {
+        console.error('Não foi possível gerar um acesso temporário ao currículo:', error);
+        showToast('Não foi possível acessar o currículo.', 'fa-triangle-exclamation');
+        return;
+    }
 
     if (!fileUrl) {
         showToast(
@@ -1341,8 +1346,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     setupDarkMode();
 
-    const role = session.user?.app_metadata?.role
-        ?? session.user?.user_metadata?.role;
+    const role = session.user?.app_metadata?.role;
     usuarioLogadoRole = role;
 
     rememberAdminDashboard = role === ROLES.ADMIN;
@@ -1362,6 +1366,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (!permitido) return;
             mostrarModulo(module);
             if (module === 'acompanhar') carregarAnalises();
+            if (module === 'integracao') window.dispatchEvent(new Event('empregamais:load-integration'));
         });
     });
 

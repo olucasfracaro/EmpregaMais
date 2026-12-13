@@ -24,8 +24,7 @@ export async function getValidSession() {
 
     if (!session) return null;
 
-    const role = session?.user?.app_metadata?.role
-        ?? session?.user?.user_metadata?.role;
+    const role = session?.user?.app_metadata?.role;
     if (!Object.values(ROLES).includes(role)) {
         return null;
     }

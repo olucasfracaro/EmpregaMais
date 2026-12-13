@@ -27,7 +27,7 @@ import org.springframework.web.client.RestTemplate;
 @Configuration
 public class SecurityConfig {
 
-    @Value("${app.cors.allowed-origins:https://empregamais-ten.vercel.app,https://*.vercel.app,https://*.app.github.dev,http://localhost:[*]}")
+    @Value("${app.cors.allowed-origins}")
     private String allowedOrigins;
 
     @Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}")
@@ -64,7 +64,6 @@ public class SecurityConfig {
                     "/envioOrcamento.js",
                     "/style.css",
                     "/style_principal.css",
-                    "/integracao.css",
                     "/config.js",
                     "/config.local.js",
                     "/login",
@@ -74,12 +73,22 @@ public class SecurityConfig {
                 ).permitAll()
                 .requestMatchers(HttpMethod.POST, "/gerenciar/candidatos").permitAll()
                 .requestMatchers(HttpMethod.POST, "/comercial/orcamentos/solicitacao").permitAll()
+                .requestMatchers(HttpMethod.GET, "/gerenciar/candidatos", "/gerenciar/candidatos/**")
+                    .hasAnyAuthority("ROLE_ADMIN", "ROLE_RH", "ROLE_MONITOR")
+                .requestMatchers(HttpMethod.PATCH, "/gerenciar/candidatos/**")
+                    .hasAnyAuthority("ROLE_ADMIN", "ROLE_RH")
+                .requestMatchers(HttpMethod.PUT, "/gerenciar/candidatos/**")
+                    .hasAnyAuthority("ROLE_ADMIN", "ROLE_RH")
+                .requestMatchers(HttpMethod.DELETE, "/gerenciar/candidatos/**")
+                    .hasAnyAuthority("ROLE_ADMIN", "ROLE_RH")
                 .requestMatchers("/gerenciar/candidatos", "/gerenciar/candidatos/**")
                     .hasAnyAuthority("ROLE_ADMIN", "ROLE_RH")
                 .requestMatchers("/acompanhar/analises", "/acompanhar/analises/**")
                     .hasAnyAuthority("ROLE_ADMIN", "ROLE_MONITOR", "ROLE_RH")
                 .requestMatchers("/acompanhar", "/acompanhar/**")
                     .hasAnyAuthority("ROLE_ADMIN", "ROLE_MONITOR", "ROLE_RH")
+                .requestMatchers("/integracao/**")
+                    .hasAnyAuthority("ROLE_ADMIN", "ROLE_MONITOR")
                 .requestMatchers(
                     "/comercial/solicitantes",
                     "/comercial/solicitantes/**",
@@ -125,11 +134,7 @@ public class SecurityConfig {
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(jwt -> {
             var appMetadata = jwt.getClaimAsMap("app_metadata");
-            var userMetadata = jwt.getClaimAsMap("user_metadata");
             Object role = appMetadata == null ? null : appMetadata.get("role");
-            if (role == null && userMetadata != null) {
-                role = userMetadata.get("role");
-            }
             if (!Arrays.asList(ROLES).contains(role)) {
                 return List.of();
             }

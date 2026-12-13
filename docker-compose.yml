@@ -22,7 +22,8 @@ services:
         condition: service_healthy
     environment:
       PORT: "8080"
-      SUPABASE_URL: ${SUPABASE_URL:-https://kampbrxrosxtspcmgewr.supabase.co}
+      SUPABASE_URL: ${SUPABASE_URL:?Defina SUPABASE_URL no arquivo .env}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:?Defina SUPABASE_ANON_KEY no arquivo .env}
       SUPABASE_DB_HOST: ${SUPABASE_DB_HOST:?Defina SUPABASE_DB_HOST no arquivo .env}
       SUPABASE_DB_PORT: ${SUPABASE_DB_PORT:-5432}
       SUPABASE_DB_NAME: ${SUPABASE_DB_NAME:-postgres}
@@ -31,8 +32,8 @@ services:
       SWAGGER_USERNAME: ${SWAGGER_USERNAME:?Defina SWAGGER_USERNAME no arquivo .env}
       SWAGGER_PASSWORD: ${SWAGGER_PASSWORD:?Defina SWAGGER_PASSWORD no arquivo .env}
       APP_PYTHON_API_URL: http://python-api:8000
-      FRONTEND_URL: ${FRONTEND_URL:-https://empregamais-ten.vercel.app}
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://empregamais-ten.vercel.app,https://*.vercel.app,http://localhost:[*]}
+      FRONTEND_URL: ${FRONTEND_URL:?Defina FRONTEND_URL no arquivo .env}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?Defina CORS_ALLOWED_ORIGINS no arquivo .env}
     ports:
       - "${API_PORT:-8080}:8080"
     networks:

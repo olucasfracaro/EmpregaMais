@@ -1,7 +1,7 @@
 # Use: make up COMPOSE="sudo docker compose" se não estiver no grupo docker
 COMPOSE ?= docker compose
 
-.PHONY: run-local run-vercel build up down restart logs logs-python ps clean dev
+.PHONY: run-local run-vercel build up down restart logs logs-python ps clean dev dev-python setup
 
 # Sobe tudo apontando o front para o próprio servidor (http://localhost:8080)
 run-local:
@@ -37,6 +37,9 @@ clean:
 
 dev-python:
 	$(COMPOSE) -f docker-compose.yml -f docker-compose.dev.yml up -d --build python-api
+
+setup:
+	bash scripts/setup.sh
 
 # Fluxo antigo, sem Docker (útil para desenvolver com recarga rápida)
 dev: dev-python
