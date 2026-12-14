@@ -34,9 +34,9 @@ As migrações criam:
 | `public.analise_curriculo` | Resultado JSONB, status, modelo e datas da análise; `candidato_id` referencia `candidato` com `ON DELETE CASCADE`. |
 | `public.solicitante` | Dados de contato de quem solicita um orçamento; índice único por e-mail sem diferenciar maiúsculas/minúsculas. |
 | `public.orcamento` | Dados da solicitação comercial; `solicitante_id` referencia `solicitante` com `ON DELETE CASCADE`. |
-| `public.integracao_estado` | Estado JSONB compartilhado da aba Integração. A chave é limitada a `principal`. |
+| `public.integracao_estado` | Uma linha por colaborador, com ID numérico, nome, cargo e data de início em colunas; `dados_opcionais` guarda status, feedbacks, avaliações e checklist. |
 
-As tabelas de orçamento e solicitante recebem `updated_at` por trigger. As tabelas da aplicação têm RLS habilitado. O acesso aos dados passa pela API Spring, que conecta ao PostgreSQL; as migrações revogam o acesso direto às tabelas e sequências para `anon` e `authenticated`. Não crie policies de leitura/escrita direta para essas tabelas sem revisar também a autorização da API.
+As tabelas de orçamento e solicitante recebem `updated_at` por trigger. As tabelas da aplicação têm RLS habilitado. As migrações `20261214200000_normalize_integracao_estado.sql` e `20261214235900_integracao_numeric_id.sql` convertem o JSONB legado, inclusive quando o objeto está armazenado como string JSON, em linhas por colaborador e IDs numéricos gerados pelo banco. O acesso aos dados passa pela API Spring, que conecta ao PostgreSQL; as migrações revogam o acesso direto às tabelas e sequências para `anon` e `authenticated`. Não crie policies de leitura/escrita direta para essas tabelas sem revisar também a autorização da API.
 
 O bucket `curriculos` é privado, aceita somente PDF e limita cada arquivo a 5 MiB. As policies de `storage.objects` são:
 

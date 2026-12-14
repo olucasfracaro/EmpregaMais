@@ -58,6 +58,7 @@ public class SecurityConfig {
                     "/script.js",
                     "/loginUsuario.js",
                     "/auth.js",
+                    "/vagas.js",
                     "/gerenciaCandidatos.js",
                     "/comercial.js",
                     "/integracao.js",

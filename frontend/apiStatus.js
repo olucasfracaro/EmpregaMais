@@ -81,7 +81,7 @@ function setDataMode(mode) {
     renderFooter();
     renderPanel();
     window.dispatchEvent(new CustomEvent('empregamais:data-mode-change', { detail: { mode } }));
-    if (isIntegrationActive()) checkApiStatus(`${API_BASE_URL}/integracao/estado`);
+    if (mode === 'real' && isIntegrationActive()) checkApiStatus(`${API_BASE_URL}/integracao/estado`);
     else if (mode === 'real') checkApiStatus();
 }
 
@@ -208,7 +208,7 @@ function renderFooter() {
     const text = byId('apiStatusText');
     if (!indicator || !text) return;
 
-    if (getDataMode() === 'mock' && !isIntegrationActive()) {
+    if (getDataMode() === 'mock') {
         indicator.className = 'api-status-indicator is-mock';
         text.textContent = 'Dados fictícios (mock)';
         return;
@@ -233,7 +233,7 @@ function isIntegrationActive() {
 const info = (title, value, icon, mono = false) => `<div class="quote-detail-item"><span class="quote-detail-icon"><i class="fa-solid ${icon}"></i></span><div><small>${escapeHtml(title)}</small><strong${mono ? ' class="api-mono"' : ''}>${escapeHtml(value || 'Não informado')}</strong></div></div>`;
 
 function statePill() {
-    if (getDataMode() === 'mock' && !isIntegrationActive()) return ['status-visit', 'Mock ativo'];
+    if (getDataMode() === 'mock') return ['status-visit', 'Mock ativo'];
     return {
         checking: ['status-qualifying', 'Verificando'],
         online: ['status-won', 'Online'],
@@ -290,7 +290,7 @@ function renderPanel() {
     content.innerHTML = `
         <section class="quote-detail-status"><span>Estado da API</span><span class="quote-status ${pillClass}"><span class="quote-status-trigger api-pill"><span class="quote-status-dot"></span><span>${pillLabel}</span></span></span></section>
         <section class="quote-detail-section"><h3><i class="fa-solid fa-database"></i> Fonte dos dados</h3>
-            <label class="api-switch-row" for="apiMockSwitch"><span class="api-switch-copy"><strong>Usar dados fictícios (mock)</strong><small>Candidatos, orçamentos e análises passam a vir de dados locais. Nenhuma alteração é enviada à API.</small></span><span class="api-switch"><input type="checkbox" role="switch" id="apiMockSwitch" ${mock ? 'checked' : ''}><span class="api-switch-track"></span></span></label>
+            <label class="api-switch-row" for="apiMockSwitch"><span class="api-switch-copy"><strong>Usar dados fictícios (mock)</strong><small>Candidatos, orçamentos, análises e integração usam dados locais. Nenhuma alteração é enviada à API.</small></span><span class="api-switch"><input type="checkbox" role="switch" id="apiMockSwitch" ${mock ? 'checked' : ''}><span class="api-switch-track"></span></span></label>
             ${info('Candidatos', SOURCE_LABELS[sources.candidatos] || 'Ainda não carregado', 'fa-users')}
             ${info('Orçamentos', SOURCE_LABELS[sources.orcamentos] || 'Ainda não carregado', 'fa-file-invoice-dollar')}
             ${info('Análises', SOURCE_LABELS[sources.analises] || 'Ainda não carregado (abra a aba Analisar)', 'fa-magnifying-glass-chart')}

@@ -1,6 +1,6 @@
 import { API_BASE_URL } from "./config.js";
 import { authenticatedFetch } from "./auth.js?v=20261201-rh-role";
-import { getDataMode, reportDataSource, registerDiagnostics } from "./apiStatus.js?v=20261201-tab-mock";
+import { getDataMode, reportDataSource, registerDiagnostics } from "./apiStatus.js?v=20261213-integration-stability";
 
 const $ = selector => document.querySelector(selector);
 const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));

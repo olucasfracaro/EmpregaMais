@@ -1,6 +1,6 @@
 import { API_BASE_URL } from './config.js';
 import { authenticatedFetch, requireValidSession, supabase, ROLES } from './auth.js?v=20261201-rh-role';
-import { getDataMode, reportDataSource, registerDiagnostics, checkApiStatus } from './apiStatus.js?v=20261201-tab-mock';
+import { getDataMode, reportDataSource, registerDiagnostics, checkApiStatus } from './apiStatus.js?v=20261213-integration-stability';
 
 const pdfjsLib = globalThis.pdfjsLib;
 if (pdfjsLib) {
@@ -1380,6 +1380,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         moduloInicial = adminDashboardMemory.module;
     }
     mostrarModulo(moduloInicial);
+    if (moduloInicial === 'integracao') {
+        window.dispatchEvent(new Event('empregamais:load-integration'));
+    }
     dashboardMemoryReady = rememberAdminDashboard;
     restoreAdminModuleScroll();
 

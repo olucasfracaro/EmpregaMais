@@ -1,6 +1,7 @@
 import { API_BASE_URL } from "./config.js";
-import { authenticatedFetch } from "./auth.js";
-import { reportDataSource } from "./apiStatus.js";
+import { authenticatedFetch } from "./auth.js?v=20261201-rh-role";
+import { getDataMode, registerDiagnostics, reportDataSource } from "./apiStatus.js?v=20261213-integration-stability";
+import { VAGAS } from "./vagas.js";
 
 (function () {
 'use strict';
@@ -47,7 +48,6 @@ var INDICADORES = [
   { n: 'Adaptação e equipe', w: '15, 30, 60 e 90 dias', m: [15, 30, 60, 90] },
   { n: 'Desenvolvimento', w: '75 e 90 dias', m: [75, 90] }
 ];
-var ESCALA = ['Ainda não demonstrado', 'Em desenvolvimento', 'Demonstrado com acompanhamento', 'Demonstrado de forma consistente'];
 var CHECKLIST = [
   'O colaborador recebeu acolhimento e conheceu a empresa, a equipe e os canais de apoio.',
   'Os treinamentos e orientações aplicáveis foram registrados.',
@@ -57,29 +57,7 @@ var CHECKLIST = [
   'As necessidades de capacitação ainda pendentes foram encaminhadas.',
   'O colaborador recebeu orientação sobre os próximos passos e expectativas.'
 ];
-/* ---------- Ícones ---------- */
-var IC = {
-  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
-  check: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
-  tick: '<path d="m5 12 5 5 9-10"/>',
-  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
-  alert: '<circle cx="12" cy="12" r="10"/><path d="M12 8v5M12 16h.01"/>',
-  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
-  chev: '<path d="m6 9 6 6 6-6"/>',
-  left: '<path d="m15 18-6-6 6-6"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  open: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
-  cal: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
-  chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
-  save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/>',
-  trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>'
-};
-function ic(name, size, sw, color) {
-  return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="' + (color || 'currentColor') + '" stroke-width="' + (sw || 2) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC[name] + '</svg>';
-}
-
 /* ---------- Utilidades ---------- */
-function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function pad(n) { return (n < 10 ? '0' : '') + n; }
 function parseISO(s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
 function toISO(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -91,10 +69,64 @@ function diffDays(a, b) { return Math.round((a - b) / 864e5); }
 function initials(name) { var p = name.trim().split(/\s+/); return ((p[0] || '')[0] + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase(); }
 function phaseOf(day) { var d = Math.min(Math.max(day, 1), 90); for (var i = 0; i < PHASES.length; i++) if (d <= PHASES[i].to) return PHASES[i]; return PHASES[5]; }
 function actId(p, i) { return 'p' + p.n + 'a' + i; }
+function cloneTemplate(id) { return document.getElementById(id).content.firstElementChild.cloneNode(true); }
+function setStatus(el, status) {
+  el.className = 'badge ' + status.c;
+  el.querySelector('[data-bind="label"]').textContent = status.l;
+}
 
 /* ---------- Estado persistido na API ---------- */
 var S = { emps: [], cargos: [], done: {}, recs: {}, evals: {}, checks: {}, st: {} };
 var saveQueue = Promise.resolve();
+var selectedEmployeeId = null;
+var initializePromise = null;
+var initializeAgain = false;
+var dataModeVersion = 0;
+var pendingSaves = 0;
+var hasPendingChanges = false;
+var isSavingChanges = false;
+var loadedMode = null;
+var mockStateStorageKey = 'empregamais:integracao:mock-state';
+
+function createMockState() {
+  var primaryId = 901;
+  var secondId = 902;
+  return normalizeState({
+    emps: [
+      { id: primaryId, nome: 'Marina Oliveira', cargo: 'Soldador(a)', inicio: toISO(addDays(today0(), -28)) },
+      { id: secondId, nome: 'Rafael Martins', cargo: 'Auxiliar de Logística', inicio: toISO(addDays(today0(), -63)) }
+    ],
+    cargos: ['Soldador(a)', 'Auxiliar de Logística'],
+    done: { [primaryId]: { p1a0: true, p1a1: true }, [secondId]: {} },
+    st: { [primaryId]: { p2a0: 'andamento' }, [secondId]: { p4a0: 'pendente' } },
+    recs: {
+      [primaryId]: [{
+        marco: 15,
+        data: toISO(addDays(today0(), -13)),
+        fortes: 'Boa colaboração com a equipe.',
+        desenv: 'Ganhar familiaridade com os procedimentos do setor.',
+        acoes: 'Acompanhar as atividades com o tutor.',
+        retorno: 'Relatou boa adaptação.',
+        resp: 'Liderança · próxima quinzena',
+        rev: toISO(addDays(today0(), 2))
+      }],
+      [secondId]: []
+    },
+    evals: { [primaryId]: { 15: { 'Adaptação e equipe': 3 } }, [secondId]: {} },
+    checks: { [primaryId]: [true, true, false], [secondId]: [] }
+  });
+}
+
+function loadMockState() {
+  try {
+    var saved = sessionStorage.getItem(mockStateStorageKey);
+    if (saved) return normalizeState(JSON.parse(saved));
+  } catch (error) {
+    console.warn('Não foi possível ler o estado mock salvo da integração; usando os dados de demonstração.', error);
+  }
+  return createMockState();
+}
+
 function normalizeState(state) {
   if (!state || typeof state !== 'object' || Array.isArray(state)) {
     throw new Error('A API retornou um estado de integração inválido.');
@@ -119,28 +151,57 @@ function normalizeState(state) {
     st: state.st && typeof state.st === 'object' ? state.st : {}
   };
 }
-async function loadState() {
-  var response = await authenticatedFetch(API_BASE_URL + '/integracao/estado');
+async function loadState(mode) {
+  if (mode === 'mock') return loadMockState();
+  var response = await authenticatedFetch(API_BASE_URL + '/integracao/estado', { cache: 'no-store' });
   if (!response.ok) throw new Error('Não foi possível carregar os dados da integração (HTTP ' + response.status + ').');
   return normalizeState(await response.json());
 }
 function persist() {
-  var body = JSON.stringify(S);
+  pendingSaves++;
   var save = saveQueue.catch(function () {}).then(async function () {
+    var mode = getDataMode();
+    var version = dataModeVersion;
+    var stateToSave = snapshotState();
+    if (mode === 'mock') {
+      try {
+        sessionStorage.setItem(mockStateStorageKey, JSON.stringify(stateToSave));
+      } catch (error) {
+        throw new Error('Não foi possível salvar os dados mock nesta sessão: ' + error.message);
+      }
+      if (version === dataModeVersion) S = normalizeState(stateToSave);
+      return;
+    }
     var response = await authenticatedFetch(API_BASE_URL + '/integracao/estado', {
       method: 'PUT',
-      body: body
+      body: JSON.stringify(stateToSave)
     });
     if (!response.ok) throw new Error('Não foi possível salvar os dados da integração (HTTP ' + response.status + ').');
+    var responseData = await response.json();
+    var savedState = normalizeState(responseData);
+    if (mode === getDataMode() && version === dataModeVersion) {
+      remapSelectedEmployee(responseData.idMappings);
+      S = savedState;
+    }
   });
   saveQueue = save;
-  return save;
+  return save.finally(function () { pendingSaves--; });
 }
 function renderCargoOptions() {
-  var options = document.getElementById('cargo-options');
-  if (options) options.innerHTML = S.cargos.map(function (cargo) {
-    return '<option value="' + esc(cargo) + '"></option>';
-  }).join('');
+  var select = document.getElementById('add-cargo');
+  if (!select) return;
+  var placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = 'Selecione uma vaga';
+  placeholder.disabled = true;
+  placeholder.selected = true;
+  select.replaceChildren(placeholder);
+  VAGAS.forEach(function (vaga) {
+    var option = document.createElement('option');
+    option.value = vaga.titulo;
+    option.textContent = vaga.titulo;
+    select.append(option);
+  });
 }
 function lembrarCargo(cargo) {
   var existente = S.cargos.find(function (item) { return item.toLocaleLowerCase() === cargo.toLocaleLowerCase(); });
@@ -148,16 +209,67 @@ function lembrarCargo(cargo) {
   S.cargos.push(cargo);
   return cargo;
 }
+function nextMockId() {
+  return S.emps.reduce(function (maxId, employee) {
+    return Number.isSafeInteger(employee.id) ? Math.max(maxId, employee.id) : maxId;
+  }, 900) + 1;
+}
+function nextTemporaryId() {
+  return S.emps.reduce(function (minId, employee) {
+    return Number.isSafeInteger(employee.id) && employee.id < minId ? employee.id : minId;
+  }, 0) - 1;
+}
 function snapshotState() { return JSON.parse(JSON.stringify(S)); }
-async function commitState(previous) {
+function updateSaveButtons() {
+  document.querySelectorAll('#integracaoView [data-act="save-changes"]').forEach(function (button) {
+    button.disabled = !hasPendingChanges || isSavingChanges;
+    button.setAttribute('aria-busy', String(isSavingChanges));
+    var label = button.querySelector('[data-bind="save-label"]');
+    if (label) label.textContent = isSavingChanges ? 'Salvando...' : 'Salvar alterações';
+  });
+}
+function remapSelectedEmployee(idMappings) {
+  if (!idMappings || selectedEmployeeId === null) return;
+  var savedId = Number(idMappings[String(selectedEmployeeId)]);
+  if (!Number.isSafeInteger(savedId) || savedId <= 0) return;
+  selectedEmployeeId = savedId;
+  if (D.id !== null) D.id = savedId;
+  history.replaceState({ integrationEmployeeId: savedId }, '', location.pathname + location.search);
+}
+registerDiagnostics('integracao', {
+  label: 'Integração',
+  pending: function () { return pendingSaves + (hasPendingChanges && !isSavingChanges ? 1 : 0); },
+  rows: function () {
+    return [['Colaboradores carregados', S.emps.length], ['Gravações pendentes', pendingSaves + (hasPendingChanges && !isSavingChanges ? 1 : 0)]];
+  }
+});
+function commitState() {
+  hasPendingChanges = true;
+  updateSaveButtons();
+  return true;
+}
+async function saveChanges() {
+  if (!hasPendingChanges || isSavingChanges) return false;
+  var version = dataModeVersion;
+  isSavingChanges = true;
+  updateSaveButtons();
   try {
     await persist();
+    if (version === dataModeVersion) {
+      hasPendingChanges = false;
+      loadedMode = getDataMode();
+      updateSaveButtons();
+      rerender();
+      toast(loadedMode === 'mock' ? 'Alterações salvas nesta sessão.' : 'Alterações salvas.');
+    }
     return true;
   } catch (error) {
-    S = previous;
     console.error('Erro ao salvar os dados da integração.', error);
-    toast('Não foi possível salvar. Verifique a conexão e tente novamente.');
+    toast('Não foi possível salvar: ' + (error && error.message ? error.message : 'verifique a conexão e tente novamente.'));
     return false;
+  } finally {
+    isSavingChanges = false;
+    updateSaveButtons();
   }
 }
 
@@ -207,10 +319,7 @@ var qText = '', qFase = '', qStatus = '';
 var D = { id: null, phase: null, marco: null, draft: {} };
 
 /* ---------- Tela: lista ---------- */
-function statCard(name, num, tileBg, tileColor, icon) {
-  return '<article class="quote-metric"><div class="top-row"><span class="name">' + name + '</span><div class="tile" style="background:' + tileBg + ';color:' + tileColor + '">' + ic(icon, 16) + '</div></div><strong class="num">' + num + '</strong></article>';
-}
-function rowsHTML() {
+function renderRows() {
   var q = qText.trim().toLowerCase();
   var list = S.emps.map(function (e) { return { e: e, i: info(e) }; }).filter(function (r) {
     if (q && (r.e.nome + ' ' + r.e.cargo).toLowerCase().indexOf(q) < 0) return false;
@@ -218,149 +327,256 @@ function rowsHTML() {
     if (qStatus && r.i.status.l !== qStatus) return false;
     return true;
   });
-  if (!list.length) return '<div class="empty">Nenhum colaborador encontrado.</div>';
-  return list.map(function (r) {
-    var e = r.e, i = r.i, segs = seginfo(i.day);
-    var diaTxt = i.day < 1 ? 'Inicia em ' + fmtS(i.start) : (i.day > 90 ? 'Dia 90 <span style="font-weight:500;color:var(--muted)">de 90</span>' : 'Dia ' + i.day + ' <span style="font-weight:500;color:var(--muted)">de 90</span>');
-    var fase = i.day > 90 ? 'Concluída' : phaseOf(i.day).n + ' · ' + phaseOf(i.day).name.split(' ')[0];
-    var ativ = i.cur ? '<div style="font-size:13px;line-height:18px;color:var(--text-primary)">' + esc(i.cur.x) + '</div><div class="sub">Responsável: ' + esc(i.cur.r) + '</div>' : '<div style="font-size:13px;color:var(--text-primary)">Integração concluída</div>';
-    var marco = i.next ? '<div style="font-size:13px;font-weight:700">Dia ' + i.next + ' · ' + fmtS(i.nextDate) + '</div><div class="sub">' + MARCO_NOME[i.next] + '</div>' : '<div style="font-size:13px;color:var(--muted)">—</div>';
-    return '<div class="grid-list item" data-open="' + esc(e.id) + '">' +
-      '<div style="display:flex;align-items:center;gap:12px"><div class="avatar" style="width:38px;height:38px;font-size:12px">' + initials(e.nome) + '</div><div><a href="#/c/' + esc(e.id) + '" style="font-size:14px;font-weight:700">' + esc(e.nome) + '</a><div class="sub" style="margin:0">' + esc(e.cargo) + '</div></div></div>' +
-      '<span style="font-size:14px;color:var(--text2)">' + fmt(i.start) + '</span>' +
-      '<div style="display:flex;flex-direction:column;gap:8px"><div style="font-size:13px;font-weight:700">' + diaTxt + '</div><div class="segs">' + segs.map(function (w) { return '<div class="seg"><b style="width:' + w + '%"></b></div>'; }).join('') + '</div></div>' +
-      '<span class="pill" style="justify-self:start">' + esc(fase) + '</span>' +
-      '<div>' + ativ + '</div><div>' + marco + '</div>' +
-      '<span class="badge ' + i.status.c + '" style="justify-self:start"><i></i>' + i.status.l + '</span>' +
-      '<a class="icon-btn" href="#/c/' + esc(e.id) + '" aria-label="Abrir ' + esc(e.nome) + '">' + ic('open', 14) + '</a></div>';
-  }).join('');
+  var rows = list.map(function (r) {
+    var e = r.e, i = r.i, row = cloneTemplate('integration-row-template');
+    var segmentWidths = seginfo(i.day);
+    var href = '#';
+    row.setAttribute('data-open', e.id);
+    row.querySelector('[data-bind="initials"]').textContent = initials(e.nome);
+    var name = row.querySelector('[data-bind="name"]');
+    name.textContent = e.nome;
+    name.href = href;
+    name.setAttribute('data-open', e.id);
+    row.querySelector('[data-bind="cargo"]').textContent = e.cargo;
+    row.querySelector('[data-bind="start"]').textContent = fmt(i.start);
+    row.querySelector('[data-bind="day"]').textContent = i.day < 1
+      ? 'Inicia em ' + fmtS(i.start)
+      : i.day > 90 ? 'Dia 90 de 90' : 'Dia ' + i.day + ' de 90';
+    row.querySelectorAll('.segs b').forEach(function (bar, index) {
+      bar.style.width = segmentWidths[index] + '%';
+    });
+    row.querySelector('[data-bind="phase"]').textContent = i.day > 90
+      ? 'Concluída'
+      : phaseOf(i.day).n + ' · ' + phaseOf(i.day).name.split(' ')[0];
+    row.querySelector('[data-bind="activity"]').textContent = i.cur ? i.cur.x : 'Integração concluída';
+    row.querySelector('[data-bind="owner"]').textContent = i.cur ? 'Responsável: ' + i.cur.r : '';
+    row.querySelector('[data-bind="next"]').textContent = i.next
+      ? 'Dia ' + i.next + ' · ' + fmtS(i.nextDate)
+      : '—';
+    row.querySelector('[data-bind="nextName"]').textContent = i.next ? MARCO_NOME[i.next] : '';
+    var status = row.querySelector('[data-bind="status"]');
+    status.classList.add(i.status.c);
+    row.querySelector('[data-bind="label"]').textContent = i.status.l;
+    var open = row.querySelector('[data-bind="open"]');
+    open.href = href;
+    open.setAttribute('data-open', e.id);
+    open.setAttribute('aria-label', 'Abrir ' + e.nome);
+    return row;
+  });
+  document.getElementById('rows').replaceChildren.apply(document.getElementById('rows'), rows);
+  document.getElementById('integrationEmpty').hidden = !stateReady || list.length > 0;
 }
-function viewList() {
+function renderList() {
+  document.getElementById('integrationList').hidden = false;
+  document.getElementById('integrationDetail').hidden = true;
+  document.querySelector('#integrationList [data-act="add"]').disabled = false;
   var infos = S.emps.map(function (e) { return { e: e, i: info(e) }; });
   var ativos = infos.filter(function (r) { return r.i.day <= 90; });
   var marcos14 = ativos.filter(function (r) { return r.i.daysToNext !== null && r.i.daysToNext >= 0 && r.i.daysToNext <= 14; }).length;
   var atrasados = infos.filter(function (r) { return r.i.status.l === 'Atrasado'; }).length;
   var consol = ativos.filter(function (r) { return r.i.day >= 76; }).length;
+  document.getElementById('integrationActive').textContent = ativos.length;
+  document.getElementById('integrationMilestones').textContent = marcos14;
+  document.getElementById('integrationOverdue').textContent = atrasados;
+  document.getElementById('integrationConsolidation').textContent = consol;
   var cards = PHASES.map(function (p) {
     var ppl = ativos.filter(function (r) { return phaseOf(r.i.day).n === p.n; });
-    return '<div class="card pcard"><div><div class="label-up">Dias ' + p.from + '–' + p.to + '</div><div style="font-size:14px;font-weight:700;margin-top:4px">' + p.n + ' · ' + p.name + '</div></div>' +
-      '<div class="foot"><div style="display:flex;gap:6px;min-height:30px;align-items:center">' + ppl.map(function (r) { return '<a class="mini" href="#/c/' + esc(r.e.id) + '" title="' + esc(r.e.nome) + '">' + initials(r.e.nome) + '</a>'; }).join('') + '</div><div style="font-size:24px;font-weight:800">' + ppl.length + '</div></div></div>';
-  }).join('');
-  var faseOpts = '<option value="">Todas as fases</option>' + PHASES.map(function (p) { return '<option value="' + p.n + '"' + (String(p.n) === qFase ? ' selected' : '') + '>' + p.n + ' · ' + p.name + '</option>'; }).join('');
-  var stOpts = ['', 'No prazo', 'Atenção', 'Atrasado', 'Concluído'].map(function (s) { return '<option value="' + s + '"' + (s === qStatus ? ' selected' : '') + '>' + (s || 'Todos os status') + '</option>'; }).join('');
-  return '<header class="commercial-heading"><div><span class="commercial-eyebrow">RECURSOS HUMANOS</span><h1>Integração de colaboradores</h1><p>Acompanhe o desempenho e relatórios de colaboradores</p></div>' +
-    '<button type="button" class="btn primary" data-act="add">' + ic('plus', 15, 2.5) + 'Adicionar colaborador</button></header>' +
-    '<section class="quote-metrics" aria-label="Resumo da integração">' +
-      statCard('Em integração', ativos.length, 'var(--brand-soft)', 'var(--brand)', 'users') +
-      statCard('Marcos nos próximos 14 dias', marcos14, 'var(--warn-bg)', 'var(--warn)', 'clock') +
-      statCard('Com atividade atrasada', atrasados, 'var(--bad-bg)', 'var(--bad)', 'alert') +
-      statCard('Na consolidação (dias 76–90)', consol, 'var(--ok-bg)', 'var(--ok)', 'check') +
-    '</section>' +
-    '<section style="display:flex;flex-direction:column;gap:12px"><h2>Quem está em cada fase</h2><div class="phases">' + cards + '</div></section>' +
-    '<div class="quote-panel integration-table"><div class="quote-toolbar tbl-head"><div><h2>Colaboradores</h2></div>' +
-      '<div class="quote-controls filters"><label class="quote-search search">' + ic('search', 16, 2, 'var(--text-primary)') + '<input id="f-q" type="search" aria-label="Buscar colaborador" placeholder="Buscar nome ou cargo" value="' + esc(qText) + '"></label>' +
-      '<div class="sel"><select id="f-fase" aria-label="Filtrar por fase">' + faseOpts + '</select>' + ic('chev', 12, 2.5, 'var(--text-secondary)') + '</div>' +
-      '<div class="sel"><select id="f-status" aria-label="Filtrar por status">' + stOpts + '</select>' + ic('chev', 12, 2.5, 'var(--text-secondary)') + '</div></div></div>' +
-      '<div class="scroll"><div class="grid-list head"><span>Colaborador</span><span>Início</span><span>Progresso</span><span>Fase</span><span>Atividade atual</span><span>Próximo marco</span><span>Status</span><span></span></div><div id="rows">' + rowsHTML() + '</div></div></div>';
+    var card = cloneTemplate('integration-phase-card-template');
+    card.querySelector('[data-bind="days"]').textContent = 'Dias ' + p.from + '–' + p.to;
+    card.querySelector('[data-bind="title"]').textContent = p.n + ' · ' + p.name;
+    card.querySelector('[data-bind="count"]').textContent = ppl.length;
+    var people = ppl.map(function (r) {
+      var person = cloneTemplate('integration-phase-person-template');
+      person.textContent = initials(r.e.nome);
+      person.href = '#';
+      person.setAttribute('data-open', r.e.id);
+      person.title = r.e.nome;
+      person.setAttribute('aria-label', r.e.nome);
+      return person;
+    });
+    card.querySelector('[data-bind="people"]').replaceChildren.apply(card.querySelector('[data-bind="people"]'), people);
+    return card;
+  });
+  var phaseCards = document.getElementById('phaseCards');
+  phaseCards.replaceChildren.apply(phaseCards, cards);
+  var phaseFilter = document.getElementById('f-fase');
+  var phasePlaceholder = phaseFilter.options[0];
+  phaseFilter.replaceChildren(phasePlaceholder);
+  PHASES.forEach(function (phase) {
+    var option = document.createElement('option');
+    option.value = String(phase.n);
+    option.textContent = phase.n + ' · ' + phase.name;
+    phaseFilter.append(option);
+  });
+  document.getElementById('f-q').value = qText;
+  phaseFilter.value = qFase;
+  document.getElementById('f-status').value = qStatus;
+  renderRows();
 }
 
 /* ---------- Tela: detalhe do colaborador ---------- */
 function recFor(e, marco) { var l = (S.recs[e.id] || []).filter(function (r) { return r.marco === marco; }); return l.length ? l[l.length - 1] : null; }
-function field(label, key, tag, ph, val) {
-  var inner = tag === 'ta'
-    ? '<textarea class="field" rows="4" data-draft="' + key + '" placeholder="' + esc(ph) + '">' + esc(val || '') + '</textarea>'
-    : '<input class="field" type="text" data-draft="' + key + '" placeholder="' + esc(ph) + '" value="' + esc(val || '') + '">';
-  return '<label class="flabel"><span>' + label + '</span>' + inner + '</label>';
-}
-function viewDetail(id) {
+function renderDetail(id) {
+  document.getElementById('integrationList').hidden = true;
+  var detail = document.getElementById('integrationDetail');
+  detail.hidden = false;
+  var content = document.getElementById('detailContent');
+  var notFound = document.getElementById('detailNotFound');
   var e = S.emps.filter(function (x) { return x.id === id; })[0];
-  if (!e) return '<a class="back" href="#/">' + ic('left', 14, 2.5) + 'Integração de colaboradores</a><div class="empty">Colaborador não encontrado.</div>';
-  var i = info(e), done = S.done[e.id] || (S.done[e.id] = {});
+  if (!e) {
+    notFound.hidden = false;
+    content.hidden = true;
+    return;
+  }
+  notFound.hidden = true;
+  content.hidden = false;
+  var i = info(e);
   if (D.id !== id) { D = { id: id, phase: i.day > 90 ? 6 : phaseOf(i.day).n, marco: i.next || 90, draft: {} }; }
   var sp = PHASES[D.phase - 1];
   var curN = i.day > 90 ? 7 : phaseOf(i.day).n;
 
-  /* linha do tempo */
-  var tl = PHASES.map(function (p) {
-    var n = p.acts.filter(function (a, k) { return eff(e, p, k, i.day) === 'concluida'; }).length, tot = p.acts.length;
+  document.getElementById('detailAvatar').textContent = initials(e.nome);
+  document.getElementById('detailName').textContent = e.nome;
+  document.getElementById('detailCargo').textContent = e.cargo;
+  document.getElementById('detailStart').textContent = fmt(i.start);
+  document.getElementById('detailEnd').textContent = fmt(i.end);
+  document.getElementById('detailDay').textContent = i.day < 1 ? 'Inicia em ' + fmtS(i.start) : i.day > 90 ? 'Concluída' : 'Dia ' + i.day + ' de 90';
+  setStatus(document.getElementById('detailStatus'), i.status);
+  document.getElementById('feedbackEmployee').value = e.nome + ' · ' + e.cargo;
+  document.getElementById('feedbackStage').value = fmt(today0()) + ' · Marco do dia ' + D.marco;
+
+  var timeline = PHASES.map(function (p) {
+    var complete = p.acts.filter(function (a, k) { return eff(e, p, k, i.day) === 'concluida'; }).length;
+    var total = p.acts.length;
     var passed = i.day > p.to, current = !passed && i.day >= p.from || (p.n === 1 && i.day < 1);
-    var cls = '', circle = p.n, tag, tagc;
-    if (passed && n === tot) { cls = 'done'; circle = ic('tick', 16, 3); tag = 'Concluída'; tagc = 'var(--ok)'; }
-    else if (passed) { cls = 'pend'; tag = 'Pendência'; tagc = 'var(--warn)'; }
-    else if (current) { cls = 'cur'; tag = 'Em curso'; tagc = 'var(--brand)'; }
-    else { tag = 'A seguir'; tagc = 'var(--muted)'; }
-    var cstyle = cls === 'done' ? 'background:var(--ok-bg);color:var(--ok)' : cls === 'cur' ? 'background:var(--brand);color:#fff' : '';
-    var mDate = addDays(i.start, p.to - 1), reg = recFor(e, p.to);
-    return '<button type="button" class="tl ' + cls + (p.n === D.phase ? ' picked' : '') + '" data-act="phase" data-n="' + p.n + '" aria-pressed="' + (p.n === D.phase) + '">' +
-      '<div style="display:flex;align-items:center;justify-content:space-between"><div class="circle" style="' + cstyle + '">' + circle + '</div><span class="tag" style="color:' + tagc + '">' + tag + '</span></div>' +
-      '<div><div style="font-size:14px;font-weight:700">' + p.name + '</div><div class="sub">Dias ' + p.from + '–' + p.to + '</div></div>' +
-      '<div class="meta"><span>' + n + ' de ' + tot + ' atividades</span><span style="color:var(--muted)">Marco dia ' + p.to + ' · ' + (reg ? 'registrado' : fmtS(mDate)) + '</span></div></button>';
-  }).join('');
+    var stateClass = '', tag, tagColor;
+    if (passed && complete === total) { stateClass = 'done'; tag = 'Concluída'; tagColor = 'var(--ok)'; }
+    else if (passed) { stateClass = 'pend'; tag = 'Pendência'; tagColor = 'var(--warn)'; }
+    else if (current) { stateClass = 'cur'; tag = 'Em curso'; tagColor = 'var(--brand)'; }
+    else { tag = 'A seguir'; tagColor = 'var(--muted)'; }
+    var phaseButton = cloneTemplate('integration-timeline-template');
+    if (stateClass) phaseButton.classList.add(stateClass);
+    if (p.n === D.phase) phaseButton.classList.add('picked');
+    phaseButton.dataset.n = p.n;
+    phaseButton.setAttribute('aria-pressed', String(p.n === D.phase));
+    var number = phaseButton.querySelector('[data-bind="number"]');
+    var check = phaseButton.querySelector('[data-bind="check"]');
+    number.hidden = stateClass === 'done';
+    check.hidden = stateClass !== 'done';
+    number.textContent = p.n;
+    phaseButton.querySelector('[data-bind="tag"]').textContent = tag;
+    phaseButton.querySelector('[data-bind="tag"]').style.color = tagColor;
+    phaseButton.querySelector('[data-bind="name"]').textContent = p.name;
+    phaseButton.querySelector('[data-bind="days"]').textContent = 'Dias ' + p.from + '–' + p.to;
+    phaseButton.querySelector('[data-bind="activities"]').textContent = complete + ' de ' + total + ' atividades';
+    var registered = recFor(e, p.to);
+    phaseButton.querySelector('[data-bind="milestone"]').textContent = 'Marco dia ' + p.to + ' · ' + (registered ? 'registrado' : fmtS(addDays(i.start, p.to - 1)));
+    return phaseButton;
+  });
+  var timelineElement = document.getElementById('integrationTimeline');
+  timelineElement.replaceChildren.apply(timelineElement, timeline);
 
-  /* atividades da fase selecionada */
-  var acts = sp.acts.map(function (a, k) {
-    var cur = eff(e, sp, k, i.day), st = STATUS_ATIV[cur], id = actId(sp, k);
-    var opts = ['andamento', 'concluida', 'pendente', 'atrasada'].map(function (key) {
-      return '<option value="' + key + '"' + (key === cur ? ' selected' : '') + '>' + STATUS_ATIV[key].l + '</option>';
-    }).join('');
-    return '<div class="grid-act"><span style="font-size:13px;font-weight:700">' + a.q + '</span><span style="font-size:14px;line-height:20px;color:var(--text-primary)">' + esc(a.x) + '</span><span style="font-size:13px;color:var(--text2)">' + esc(a.r) + '</span>' +
-      '<span class="badge stsel ' + st.c + '"><i></i><select data-act="setst" data-id="' + id + '" aria-label="Status da atividade: ' + esc(a.q) + '">' + opts + '</select>' + ic('chev', 12, 2.5) + '</span></div>';
-  }).join('');
+  document.getElementById('phaseEyebrow').textContent = (D.phase === curN ? 'Fase atual' : 'Fase ' + sp.n) + ' · Dias ' + sp.from + '–' + sp.to;
+  document.getElementById('phaseName').textContent = sp.name;
+  document.getElementById('phaseObjective').textContent = sp.obj;
+  document.getElementById('phaseFocusLabel').textContent = 'Foco para ' + e.cargo + ' nesta fase';
+  document.getElementById('phaseFocus').textContent = sp.foco;
+  var activities = sp.acts.map(function (activity, index) {
+    var statusKey = eff(e, sp, index, i.day);
+    var row = cloneTemplate('integration-activity-template');
+    row.querySelector('[data-bind="when"]').textContent = activity.q;
+    row.querySelector('[data-bind="description"]').textContent = activity.x;
+    row.querySelector('[data-bind="owner"]').textContent = activity.r;
+    var statusWrap = row.querySelector('.stsel');
+    statusWrap.classList.add(STATUS_ATIV[statusKey].c);
+    var statusSelect = row.querySelector('select');
+    statusSelect.value = statusKey;
+    statusSelect.dataset.id = actId(sp, index);
+    statusSelect.setAttribute('aria-label', 'Status da atividade: ' + activity.q);
+    return row;
+  });
+  var activityList = document.getElementById('phaseActivities');
+  activityList.replaceChildren.apply(activityList, activities);
 
-  /* marcos / registro */
-  var chips = MARCOS.map(function (m) {
-    var reg = recFor(e, m), isNext = m === i.next;
-    var cls = 'chip' + (reg ? ' reg' : '') + (m === D.marco ? ' picked' : '') + (isNext && !reg ? ' next' : '');
-    var sub = reg ? 'Registrado · ' + fmtS(parseISO(reg.data)) : (isNext ? 'Próximo · ' : '') + fmtS(addDays(i.start, m - 1));
-    return '<button type="button" class="' + cls + '" data-act="marco" data-n="' + m + '" aria-pressed="' + (m === D.marco) + '"><span class="d">' + (reg ? ic('tick', 13, 3) : '') + 'Dia ' + m + '</span><span class="s">' + sub + '</span></button>';
-  }).join('');
-  var dr = D.draft;
-  var etapa = fmt(today0()) + ' · Marco do dia ' + D.marco;
-  var recs = (S.recs[e.id] || []).slice().sort(function (a, b) { return b.marco - a.marco || (a.data < b.data ? 1 : -1); });
-  var recsHTML = recs.length ? recs.map(function (r, idx) {
-    function it(l, v) { return v ? '<div><div class="label-up">' + l + '</div><p>' + esc(v) + '</p></div>' : ''; }
-    return '<details class="rec"' + (idx === 0 ? ' open' : '') + '><summary><div><div style="font-size:14px;font-weight:700">Marco dos ' + r.marco + ' dias</div><div class="sub">Conversa de ' + fmt(parseISO(r.data)) + '</div></div><span class="badge b-ok" style="height:28px"><i></i>Registrado</span></summary><div class="body">' +
-      it('Pontos fortes observados', r.fortes) + it('Pontos a desenvolver', r.desenv) + it('Ações combinadas', r.acoes) + it('Retorno do colaborador', r.retorno) + it('Responsável e prazo', r.resp) + it('Próxima revisão', r.rev) + '</div></details>';
-  }).join('') : '';
+  var milestoneButtons = MARCOS.map(function (milestone) {
+    var record = recFor(e, milestone), isNext = milestone === i.next;
+    var button = cloneTemplate('integration-milestone-template');
+    var classes = ['chip'];
+    if (record) classes.push('reg');
+    if (milestone === D.marco) classes.push('picked');
+    if (isNext && !record) classes.push('next');
+    button.className = classes.join(' ');
+    button.dataset.n = milestone;
+    button.setAttribute('aria-pressed', String(milestone === D.marco));
+    button.querySelector('[data-bind="day"]').textContent = milestone;
+    button.querySelector('[data-bind="check"]').hidden = !record;
+    button.querySelector('[data-bind="status"]').textContent = record
+      ? 'Registrado · ' + fmtS(parseISO(record.data))
+      : (isNext ? 'Próximo · ' : '') + fmtS(addDays(i.start, milestone - 1));
+    return button;
+  });
+  var milestoneList = document.getElementById('milestoneChips');
+  milestoneList.replaceChildren.apply(milestoneList, milestoneButtons);
+  document.querySelectorAll('#feedback [data-draft]').forEach(function (input) {
+    input.value = D.draft[input.dataset.draft] || '';
+  });
 
-  /* avaliação */
+  var records = (S.recs[e.id] || []).slice().sort(function (a, b) {
+    return b.marco - a.marco || (a.data < b.data ? 1 : -1);
+  });
+  document.getElementById('recordCount').textContent = records.length + (records.length === 1 ? ' registro' : ' registros');
+  document.getElementById('noPreviousRecords').hidden = records.length > 0;
+  var recordNodes = records.map(function (record, index) {
+    var node = cloneTemplate('integration-record-template');
+    node.open = index === 0;
+    node.querySelector('[data-bind="title"]').textContent = 'Marco dos ' + record.marco + ' dias';
+    node.querySelector('[data-bind="date"]').textContent = 'Conversa de ' + fmt(parseISO(record.data));
+    ['fortes', 'desenv', 'acoes', 'retorno', 'resp', 'rev'].forEach(function (fieldName) {
+      var field = node.querySelector('[data-bind="' + fieldName + '"]');
+      field.hidden = !record[fieldName];
+      field.querySelector('p').textContent = record[fieldName] || '';
+    });
+    return node;
+  });
+  var recordList = document.getElementById('previousRecords');
+  recordList.replaceChildren.apply(recordList, recordNodes);
+
   var evals = (S.evals[e.id] && S.evals[e.id][D.marco]) || {};
-  var inds = INDICADORES.filter(function (x) { return x.c || x.m.indexOf(D.marco) >= 0; });
-  var mDate = addDays(i.start, D.marco - 1), dt = diffDays(mDate, today0());
+  var indicators = INDICADORES.filter(function (indicator) { return indicator.c || indicator.m.indexOf(D.marco) >= 0; });
+  var milestoneDate = addDays(i.start, D.marco - 1), dt = diffDays(milestoneDate, today0());
   var chipTxt = dt > 0 ? 'Em ' + dt + (dt === 1 ? ' dia' : ' dias') : dt === 0 ? 'Hoje' : 'Marco passado';
   var chipCls = dt >= 0 ? 'b-warn' : 'b-neutral';
-  var indHTML = inds.map(function (x) {
-    return '<div style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="font-size:14px;font-weight:700">' + x.n + '</span><span style="font-size:12px;color:var(--muted)">' + x.w + '</span></div><div class="scale">' +
-      [1, 2, 3, 4].map(function (n) { return '<button type="button" class="' + (evals[x.n] === n ? 'on' : '') + '" data-act="scale" data-ind="' + esc(x.n) + '" data-n="' + n + '" aria-pressed="' + (evals[x.n] === n) + '" aria-label="' + x.n + ': nível ' + n + '">' + n + '</button>'; }).join('') + '</div></div>';
-  }).join('');
+  document.getElementById('evaluationTitle').textContent = 'Avaliação do marco de ' + D.marco + ' dias';
+  var evaluationDate = document.getElementById('evaluationDate');
+  evaluationDate.className = 'badge ' + chipCls;
+  evaluationDate.textContent = chipTxt;
+  var indicatorNodes = indicators.map(function (indicator) {
+    var node = cloneTemplate('integration-indicator-template');
+    node.querySelector('[data-bind="name"]').textContent = indicator.n;
+    node.querySelector('[data-bind="when"]').textContent = indicator.w;
+    node.querySelectorAll('[data-act="scale"]').forEach(function (button) {
+      button.dataset.ind = indicator.n;
+      button.setAttribute('aria-label', indicator.n + ': nível ' + button.dataset.n);
+      var selected = evals[indicator.n] === Number(button.dataset.n);
+      button.classList.toggle('on', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    });
+    return node;
+  });
+  var indicatorList = document.getElementById('evaluationIndicators');
+  indicatorList.replaceChildren.apply(indicatorList, indicatorNodes);
   var checks = S.checks[e.id] || [], nChecks = CHECKLIST.filter(function (c, k) { return checks[k]; }).length;
-  var checkHTML = CHECKLIST.map(function (c, k) { return '<label class="check"><input type="checkbox" data-act="check" data-k="' + k + '"' + (checks[k] ? ' checked' : '') + '><span>' + c + '</span></label>'; }).join('');
-
-  var diaTxt = i.day < 1 ? 'Inicia em ' + fmtS(i.start) : i.day > 90 ? 'Concluída' : 'Dia ' + i.day + ' de 90';
-  return '<a class="back" href="#/">' + ic('left', 14, 2.5) + 'Integração de colaboradores</a>' +
-  '<div class="card profile"><div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap"><div class="avatar" style="width:64px;height:64px;font-size:20px">' + initials(e.nome) + '</div>' +
-    '<div style="display:flex;flex-direction:column;gap:4px"><div class="eyebrow">Plano de integração de 90 dias</div><h1 style="font-size:32px;line-height:36px">' + esc(e.nome) + '</h1><div style="font-size:14px;color:var(--muted)">' + esc(e.cargo) + '</div></div>' +
-    '<div style="display:flex;gap:32px;flex-wrap:wrap;margin-left:24px"><div><div class="label-up">Início</div><div style="font-size:15px;font-weight:700;margin-top:4px">' + fmt(i.start) + '</div></div><div><div class="label-up">Dia 90</div><div style="font-size:15px;font-weight:700;margin-top:4px">' + fmt(i.end) + '</div></div><div><div class="label-up">Hoje</div><div style="font-size:15px;font-weight:700;margin-top:4px">' + diaTxt + '</div></div><div><div class="label-up">Status</div><div style="margin-top:2px"><span class="badge ' + i.status.c + '"><i></i>' + i.status.l + '</span></div></div></div></div>' +
-    '<div style="display:flex;flex-wrap:wrap;gap:12px"><button type="button" class="btn" data-act="start">' + ic('cal', 15) + 'Alterar data de início</button>' +
-    '<a class="btn primary" href="#feedback" data-act="goto-feedback">' + ic('chat', 15) + 'Registrar feedback</a>' +
-    '<button type="button" class="btn" data-act="remove" aria-label="Remover colaborador" title="Remover colaborador">' + ic('trash', 15) + '</button></div></div>' +
-  '<section style="display:flex;flex-direction:column;gap:12px"><h2>Linha do tempo</h2><div class="timeline">' + tl + '</div></section>' +
-  '<div class="cols"><div class="col-main">' +
-    '<div class="card" style="overflow:hidden"><div style="padding:22px 24px;display:flex;flex-direction:column;gap:6px"><div class="eyebrow">' + (D.phase === curN ? 'Fase atual' : 'Fase ' + sp.n) + ' · Dias ' + sp.from + '–' + sp.to + '</div><div style="font-size:20px;font-weight:800;letter-spacing:-.02em">' + sp.name + '</div><div style="font-size:13px;line-height:20px;color:var(--muted)">Objetivo: ' + sp.obj + '</div></div>' +
-      '<div class="scroll"><div class="grid-act head"><span>Quando</span><span>Atividade</span><span>Responsável sugerido</span><span>Status</span></div>' + acts + '</div>' +
-      '<div class="focus"><div class="label-up">Foco para ' + esc(e.cargo) + ' nesta fase</div><div style="font-size:14px;line-height:20px;color:var(--text-primary)">' + sp.foco + '</div></div></div>' +
-    '<div class="card pad" id="feedback"><div><div style="font-size:16px;font-weight:700">Registro de feedback</div><div class="chips">' + chips + '</div></div>' +
-      '<div class="fgrid"><label class="flabel"><span>Colaborador / cargo</span><input class="field" type="text" readonly value="' + esc(e.nome + ' · ' + e.cargo) + '" style="color:var(--muted)"></label><label class="flabel"><span>Data / etapa</span><input class="field" type="text" readonly value="' + esc(etapa) + '" style="color:var(--muted)"></label></div>' +
-      '<div class="fgrid">' + field('Pontos fortes observados', 'fortes', 'ta', 'Comportamentos e entregas concretas', dr.fortes) + field('Pontos a desenvolver', 'desenv', 'ta', 'Competências ou rotinas que precisam de reforço', dr.desenv) + field('Ações combinadas', 'acoes', 'ta', 'Treinamento, acompanhamento ou prática orientada', dr.acoes) + field('Retorno do colaborador', 'retorno', 'ta', 'Dúvidas, percepção da integração e apoio necessário', dr.retorno) + '</div>' +
-      '<div class="fgrid">' + field('Responsável e prazo', 'resp', 'in', 'Quem fará o acompanhamento e até quando', dr.resp) + field('Próxima revisão', 'rev', 'in', 'Data prevista para verificar evolução', dr.rev) + '</div>' +
-      '<div class="actions"><button type="button" class="btn" data-act="clear">Limpar</button><button type="button" class="btn primary" data-act="save">' + ic('save', 15) + 'Salvar registro</button></div></div>' +
-    '<div class="card pad" style="gap:16px"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><div style="font-size:16px;font-weight:700">Registros anteriores</div><span style="font-size:12px;font-weight:700;color:var(--muted)">' + recs.length + (recs.length === 1 ? ' registro' : ' registros') + '</span></div>' + recsHTML + '<div class="dashed">Os registros dos próximos marcos aparecem aqui.</div></div>' +
-  '</div><div class="col-side">' +
-    '<div class="card pad"><div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px"><div style="font-size:16px;font-weight:700">Avaliação do marco de ' + D.marco + ' dias</div><span class="badge ' + chipCls + '" style="height:28px;font-size:11px">' + chipTxt + '</span></div>' + indHTML +
-      '<div style="border-top:1px solid var(--border);padding-top:16px;display:flex;flex-direction:column;gap:6px;font-size:12px;line-height:18px;color:var(--muted)">' + ESCALA.map(function (s, k) { return '<span><b style="color:var(--text-primary)">' + (k + 1) + '</b> ' + s + '</span>'; }).join('') + '</div>' +
-      '<div class="alert">' + ic('alert', 16) + '<span>A escala não deve ser usada isoladamente para decisões sobre aptidão em atividades de risco. Requisitos legais, qualificação, treinamentos, procedimentos e autorizações formais prevalecem.</span></div></div>' +
-    '<div class="card pad" style="gap:16px"><div style="display:flex;align-items:center;justify-content:space-between"><div style="font-size:16px;font-weight:700">Encerramento dos 90 dias</div><span style="font-size:12px;font-weight:700;color:var(--muted)">' + nChecks + ' de ' + CHECKLIST.length + '</span></div>' + checkHTML + '</div>' +
-  '</div></div>';
+  document.getElementById('checkCount').textContent = nChecks + ' de ' + CHECKLIST.length;
+  var checkNodes = CHECKLIST.map(function (item, index) {
+    var node = cloneTemplate('integration-check-template');
+    var input = node.querySelector('input');
+    input.dataset.k = index;
+    input.checked = !!checks[index];
+    node.querySelector('span').textContent = item;
+    return node;
+  });
+  var checkList = document.getElementById('integrationChecks');
+  checkList.replaceChildren.apply(checkList, checkNodes);
 }
 
 /* ---------- Roteamento e renderização ---------- */
@@ -368,28 +584,81 @@ var view = document.getElementById('view');
 var stateReady = false;
 function route() {
   if (!stateReady) return;
-  var h = location.hash || '#/', m = h.match(/^#\/c\/(.+)$/);
-  if (h === '#feedback') return;
-  if (m) { view.innerHTML = viewDetail(decodeURIComponent(m[1])); }
-  else { D.id = null; view.innerHTML = viewList(); }
+  if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
+  var currentId = history.state && history.state.integrationEmployeeId;
+  selectedEmployeeId = Number.isSafeInteger(currentId) ? currentId : null;
+  if (selectedEmployeeId !== null && S.emps.some(function (employee) { return employee.id === selectedEmployeeId; })) {
+    renderDetail(selectedEmployeeId);
+  } else {
+    selectedEmployeeId = null;
+    D.id = null;
+    renderList();
+  }
   window.scrollTo(0, 0);
 }
 function rerender() {
-  var m = (location.hash || '').match(/^#\/c\/(.+)$/), y = window.scrollY;
-  view.innerHTML = m ? viewDetail(decodeURIComponent(m[1])) : viewList();
+  var y = window.scrollY;
+  if (selectedEmployeeId !== null) renderDetail(selectedEmployeeId);
+  else renderList();
   window.scrollTo(0, y);
 }
-function curEmp() { var m = (location.hash || '').match(/^#\/c\/(.+)$/); if (!m) return null; var id = decodeURIComponent(m[1]); return S.emps.filter(function (x) { return x.id === id; })[0] || null; }
+function curEmp() {
+  return selectedEmployeeId === null
+    ? null
+    : S.emps.filter(function (employee) { return employee.id === selectedEmployeeId; })[0] || null;
+}
+function openEmployee(id) {
+  selectedEmployeeId = Number(id);
+  history.pushState({ integrationEmployeeId: selectedEmployeeId }, '', location.pathname + location.search);
+  renderDetail(selectedEmployeeId);
+  window.scrollTo(0, 0);
+}
+function closeEmployee() {
+  selectedEmployeeId = null;
+  D.id = null;
+  renderList();
+  window.scrollTo(0, 0);
+  history.back();
+}
 var tt;
 function toast(msg) { var t = document.getElementById('toast'); t.textContent = msg; t.className = 'show'; clearTimeout(tt); tt = setTimeout(function () { t.className = ''; }, 2600); }
 
-window.addEventListener('hashchange', route);
+window.addEventListener('popstate', route);
 
 view.addEventListener('click', async function (ev) {
   var t = ev.target.closest('[data-act],[data-open]');
   if (!t) return;
-  if (t.hasAttribute('data-open')) { if (ev.target.closest('a,button')) return; location.hash = '#/c/' + t.getAttribute('data-open'); return; }
+  if (isSavingChanges) return;
+  if (t.hasAttribute('data-open')) {
+    ev.preventDefault();
+    openEmployee(t.getAttribute('data-open'));
+    return;
+  }
   var act = t.getAttribute('data-act'), e = curEmp();
+  if (act === 'save-changes') {
+    await saveChanges();
+    return;
+  }
+  if (act === 'back') {
+    ev.preventDefault();
+    closeEmployee();
+    return;
+  }
+  if (act === 'refresh') {
+    var hadPendingChanges = hasPendingChanges;
+    if (hadPendingChanges && !confirm('Há alterações não salvas. Descartá-las e atualizar os dados?')) return;
+    hasPendingChanges = false;
+    updateSaveButtons();
+    t.disabled = true;
+    var refreshed = await initialize(true);
+    t.disabled = false;
+    if (refreshed) toast('Dados da integração atualizados.');
+    else if (hadPendingChanges) {
+      hasPendingChanges = true;
+      updateSaveButtons();
+    }
+    return;
+  }
   if (act === 'add') {
     document.getElementById('add-nome').value = '';
     document.getElementById('add-cargo').value = '';
@@ -403,107 +672,169 @@ view.addEventListener('click', async function (ev) {
   if (act === 'phase') { D.phase = +t.getAttribute('data-n'); rerender(); }
   else if (act === 'marco') { D.marco = +t.getAttribute('data-n'); rerender(); }
   else if (act === 'scale') {
-    var previous = snapshotState(), ind = t.getAttribute('data-ind'), n = +t.getAttribute('data-n');
+    var ind = t.getAttribute('data-ind'), n = +t.getAttribute('data-n');
     var ev2 = (S.evals[e.id] = S.evals[e.id] || {}), mm = (ev2[D.marco] = ev2[D.marco] || {});
     if (mm[ind] === n) delete mm[ind]; else mm[ind] = n;
-    await commitState(previous); rerender();
+    commitState(); rerender();
   }
   else if (act === 'clear') { D.draft = {}; rerender(); }
   else if (act === 'save') {
     var d = D.draft;
     if (!(d.fortes || d.desenv || d.acoes || d.retorno || d.resp || d.rev)) { toast('Preencha ao menos um campo para salvar o registro.'); return; }
-    var previous = snapshotState();
     S.recs[e.id] = S.recs[e.id] || [];
     S.recs[e.id].push({ marco: D.marco, data: toISO(today0()), fortes: d.fortes || '', desenv: d.desenv || '', acoes: d.acoes || '', retorno: d.retorno || '', resp: d.resp || '', rev: d.rev || '' });
-    if (await commitState(previous)) {
-      D.draft = {}; rerender(); toast('Registro do marco de ' + D.marco + ' dias salvo.');
-    } else {
-      rerender();
-    }
+    commitState();
+    D.draft = {};
+    rerender();
+    toast('Registro adicionado. Clique em Salvar alterações para gravar.');
   }
   else if (act === 'start') { document.getElementById('start-inicio').value = e.inicio; document.getElementById('dlg-start').showModal(); }
   else if (act === 'remove') {
     if (confirm('Remover ' + e.nome + ' da integração? Os registros dele(a) também serão apagados.')) {
-      var previous = snapshotState();
       S.emps = S.emps.filter(function (x) { return x.id !== e.id; });
       delete S.done[e.id]; delete S.st[e.id]; delete S.recs[e.id]; delete S.evals[e.id]; delete S.checks[e.id];
-      if (await commitState(previous)) { D.id = null; location.hash = '#/'; }
-      else rerender();
+      commitState();
+      closeEmployee();
+      toast('Colaborador removido da lista. Salve as alterações para confirmar.');
     }
   }
 });
 view.addEventListener('change', async function (ev) {
   var t = ev.target;
-  if (t.id === 'f-fase') { qFase = t.value; document.getElementById('rows').innerHTML = rowsHTML(); }
-  else if (t.id === 'f-status') { qStatus = t.value; document.getElementById('rows').innerHTML = rowsHTML(); }
+  if (isSavingChanges) return;
+  if (t.id === 'f-fase') { qFase = t.value; renderRows(); }
+  else if (t.id === 'f-status') { qStatus = t.value; renderRows(); }
   else if (t.getAttribute && t.getAttribute('data-act') === 'setst') {
     var e0 = curEmp(); if (!e0) return;
-    var previous = snapshotState();
     S.st[e0.id] = S.st[e0.id] || {}; S.st[e0.id][t.getAttribute('data-id')] = t.value;
-    await commitState(previous); rerender();
+    commitState(); rerender();
   }
   else if (t.getAttribute && t.getAttribute('data-act') === 'check') {
     var e = curEmp(); if (!e) return;
-    var previous = snapshotState();
     S.checks[e.id] = S.checks[e.id] || []; S.checks[e.id][+t.getAttribute('data-k')] = t.checked;
-    await commitState(previous); rerender();
+    commitState(); rerender();
   }
 });
 view.addEventListener('input', function (ev) {
   var t = ev.target;
-  if (t.id === 'f-q') { qText = t.value; document.getElementById('rows').innerHTML = rowsHTML(); }
+  if (isSavingChanges) return;
+  if (t.id === 'f-q') { qText = t.value; renderRows(); }
   else if (t.getAttribute && t.getAttribute('data-draft')) { D.draft[t.getAttribute('data-draft')] = t.value; }
 });
 
 document.addEventListener('click', function (ev) {
   var c = ev.target.closest('[data-close]'); if (c) document.getElementById(c.getAttribute('data-close')).close();
 });
-document.getElementById('form-add').addEventListener('submit', async function (ev) {
+var formAdd = document.getElementById('form-add');
+var savingNewEmployee = false;
+formAdd.addEventListener('submit', async function (ev) {
   ev.preventDefault();
+  if (savingNewEmployee || isSavingChanges) return;
+
   var nome = document.getElementById('add-nome').value.trim();
   var cargoDigitado = document.getElementById('add-cargo').value.trim();
   var ini = document.getElementById('add-inicio').value;
-  if (!nome || !cargoDigitado || !ini) return;
-  var id = 'e' + Date.now().toString(36);
-  var previous = snapshotState();
-  var cargo = lembrarCargo(cargoDigitado);
-  S.emps.push({ id: id, nome: nome, cargo: cargo, inicio: ini });
-  S.done[id] = {}; S.recs[id] = []; S.evals[id] = {}; S.checks[id] = [];
-  if (await commitState(previous)) {
-    document.getElementById('dlg-add').close(); rerender(); toast(nome + ' foi adicionado(a) ao plano de integração.');
-  } else {
-    rerender();
+  if (!nome || !cargoDigitado || !ini) {
+    toast('Preencha nome, cargo e data de início.');
+    return;
   }
+
+  savingNewEmployee = true;
+  var submitButton = formAdd.querySelector('button[type="submit"]');
+  var originalButtonText = submitButton.textContent;
+  submitButton.disabled = true;
+  submitButton.textContent = 'Adicionando...';
+
+  var cargo = lembrarCargo(cargoDigitado);
+  S.emps.push({ id: getDataMode() === 'mock' ? nextMockId() : nextTemporaryId(), nome: nome, cargo: cargo, inicio: ini });
+
+  commitState();
+  document.getElementById('dlg-add').close();
+  rerender();
+  toast(nome + ' foi adicionado(a). Salve as alterações para confirmar.');
+  savingNewEmployee = false;
+  submitButton.disabled = false;
+  submitButton.textContent = originalButtonText;
 });
 document.getElementById('form-start').addEventListener('submit', async function (ev) {
   ev.preventDefault();
+  if (isSavingChanges) return;
   var e = curEmp(), v = document.getElementById('start-inicio').value; if (!e || !v) return;
-  var previous = snapshotState();
   e.inicio = v;
-  if (await commitState(previous)) {
-    document.getElementById('dlg-start').close(); D.id = null; rerender(); toast('Data de início atualizada.');
-  } else {
-    rerender();
-  }
+  commitState();
+  document.getElementById('dlg-start').close(); D.id = null; rerender(); toast('Data alterada. Salve as alterações para confirmar.');
 });
 
-async function initialize() {
-  stateReady = false;
-  view.innerHTML = '<div class="analysis-notice" role="status">Carregando dados da integração...</div>';
-  window.dispatchEvent(new CustomEvent('empregamais:check-api-status', {
-    detail: { endpoint: API_BASE_URL + '/integracao/estado' }
-  }));
-  try {
-    S = await loadState();
-    stateReady = true;
-    reportDataSource('integracao', 'api');
+async function initialize(force) {
+  if (hasPendingChanges && force !== true && loadedMode === getDataMode()) {
     route();
-  } catch (error) {
-    console.error('Erro ao carregar os dados da integração.', error);
-    reportDataSource('integracao', 'erro');
-    view.innerHTML = '<div class="analysis-notice" role="alert">Não foi possível carregar os dados da integração. Verifique a conexão com a API e tente novamente.</div>';
+    return true;
   }
+  if (initializePromise) {
+    initializeAgain = true;
+    return initializePromise;
+  }
+  initializePromise = (async function () {
+    var successful = false;
+    var addButton = document.querySelector('#integrationList [data-act="add"]');
+    if (addButton) addButton.disabled = true;
+    document.getElementById('integrationError').hidden = true;
+    if (getDataMode() === 'real') {
+      window.dispatchEvent(new CustomEvent('empregamais:check-api-status', {
+        detail: { endpoint: API_BASE_URL + '/integracao/estado' }
+      }));
+    }
+
+    try {
+      do {
+        initializeAgain = false;
+        var mode = getDataMode();
+        var version = dataModeVersion;
+        try {
+          var loadedState = await loadState(mode);
+          if (mode !== getDataMode() || version !== dataModeVersion) {
+            initializeAgain = true;
+            continue;
+          }
+          S = loadedState;
+          stateReady = true;
+          hasPendingChanges = false;
+          loadedMode = mode;
+          updateSaveButtons();
+          reportDataSource('integracao', mode === 'mock' ? 'mock' : 'api');
+          route();
+          successful = true;
+        } catch (error) {
+          if (mode !== getDataMode() || version !== dataModeVersion) {
+            initializeAgain = true;
+            continue;
+          }
+          console.error('Erro ao carregar os dados da integração.', error);
+          reportDataSource('integracao', 'erro');
+          document.getElementById('integrationError').hidden = false;
+          successful = false;
+        }
+      } while (initializeAgain);
+      return successful;
+    } finally {
+      initializePromise = null;
+      initializeAgain = false;
+      if (stateReady && addButton) addButton.disabled = false;
+    }
+  })();
+  return initializePromise;
 }
 
 window.addEventListener('empregamais:load-integration', initialize);
+window.addEventListener('empregamais:data-mode-change', function () {
+  hasPendingChanges = false;
+  updateSaveButtons();
+  dataModeVersion++;
+  initialize(true);
+});
+window.addEventListener('beforeunload', function (event) {
+  if (!hasPendingChanges) return;
+  event.preventDefault();
+  event.returnValue = '';
+});
 })();

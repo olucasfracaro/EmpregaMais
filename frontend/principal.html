@@ -379,13 +379,147 @@
     </div>
 
     <div id="integracaoView" class="module-view integration-view" hidden>
-        <main class="commercial-dashboard integration-main" id="view"></main>
+        <main class="commercial-dashboard integration-main" id="view">
+            <div id="integrationError" class="analysis-notice" role="alert" hidden>
+                <span>Não foi possível carregar os dados da integração. Verifique a conexão com a API e tente novamente.</span>
+                <button type="button" class="commercial-refresh" data-act="refresh"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i>Atualizar</button>
+            </div>
+
+            <section id="integrationList">
+                <header class="commercial-heading">
+                    <div><span class="commercial-eyebrow">RECURSOS HUMANOS</span><h1>Integração de colaboradores</h1><p>Acompanhe o desempenho e relatórios de colaboradores</p></div>
+                    <div class="quote-heading-actions">
+                        <button type="button" class="commercial-save" data-act="save-changes" title="Salvar as alterações pendentes" disabled><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i><span data-bind="save-label">Salvar alterações</span></button>
+                        <button type="button" class="commercial-refresh" data-act="refresh" title="Recarregar colaboradores"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i>Atualizar</button>
+                        <button type="button" class="btn primary" data-act="add" disabled><i class="fa-solid fa-plus" aria-hidden="true"></i>Adicionar colaborador</button>
+                    </div>
+                </header>
+                <section class="quote-metrics" aria-label="Resumo da integração">
+                    <article class="quote-metric"><div class="top-row"><span class="name">Em integração</span><div class="tile" style="background:var(--brand-soft);color:var(--brand)"><i class="fa-solid fa-users" aria-hidden="true"></i></div></div><strong class="num" id="integrationActive">—</strong></article>
+                    <article class="quote-metric"><div class="top-row"><span class="name">Marcos nos próximos 14 dias</span><div class="tile" style="background:var(--warn-bg);color:var(--warn)"><i class="fa-regular fa-clock" aria-hidden="true"></i></div></div><strong class="num" id="integrationMilestones">—</strong></article>
+                    <article class="quote-metric"><div class="top-row"><span class="name">Com atividade atrasada</span><div class="tile" style="background:var(--bad-bg);color:var(--bad)"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></div></div><strong class="num" id="integrationOverdue">—</strong></article>
+                    <article class="quote-metric"><div class="top-row"><span class="name">Na consolidação (dias 76–90)</span><div class="tile" style="background:var(--ok-bg);color:var(--ok)"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></div></div><strong class="num" id="integrationConsolidation">—</strong></article>
+                </section>
+                <section class="integration-section">
+                    <h2>Quem está em cada fase</h2>
+                    <div class="phases" id="phaseCards"></div>
+                </section>
+                <section class="quote-panel integration-table">
+                    <div class="quote-toolbar tbl-head">
+                        <div><h2>Colaboradores</h2></div>
+                        <div class="quote-controls filters">
+                            <label class="quote-search search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="f-q" type="search" aria-label="Buscar colaborador" placeholder="Buscar nome ou cargo"></label>
+                            <div class="sel"><select id="f-fase" aria-label="Filtrar por fase"><option value="">Todas as fases</option></select><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></div>
+                            <div class="sel"><select id="f-status" aria-label="Filtrar por status"><option value="">Todos os status</option><option>No prazo</option><option>Atenção</option><option>Atrasado</option><option>Concluído</option></select><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></div>
+                        </div>
+                    </div>
+                    <div class="scroll">
+                        <div class="grid-list head"><span>Colaborador</span><span>Início</span><span>Progresso</span><span>Fase</span><span>Atividade atual</span><span>Próximo marco</span><span>Status</span><span></span></div>
+                        <div id="rows"></div>
+                        <div class="empty" id="integrationEmpty" hidden>Nenhum colaborador encontrado.</div>
+                    </div>
+                </section>
+            </section>
+
+            <section id="integrationDetail" hidden>
+                <a class="back" href="#" data-act="back"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i>Integração de colaboradores</a>
+                <div class="empty" id="detailNotFound" hidden>Colaborador não encontrado.</div>
+                <div id="detailContent">
+                    <div class="card profile">
+                        <div class="detail-profile-copy">
+                            <div class="avatar detail-avatar" id="detailAvatar"></div>
+                            <div class="detail-identity">
+                                <div class="eyebrow">Plano de integração de 90 dias</div>
+                                <h1 id="detailName"></h1>
+                                <div class="detail-muted" id="detailCargo"></div>
+                            </div>
+                            <div class="detail-facts">
+                                <div><div class="label-up">Início</div><div class="detail-fact-value" id="detailStart"></div></div>
+                                <div><div class="label-up">Dia 90</div><div class="detail-fact-value" id="detailEnd"></div></div>
+                                <div><div class="label-up">Hoje</div><div class="detail-fact-value" id="detailDay"></div></div>
+                                <div><div class="label-up">Status</div><div class="detail-status"><span class="badge" id="detailStatus"><i></i><span data-bind="label"></span></span></div></div>
+                            </div>
+                        </div>
+                        <div class="detail-actions">
+                            <button type="button" class="btn primary" data-act="save-changes" title="Salvar as alterações pendentes" disabled><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i><span data-bind="save-label">Salvar alterações</span></button>
+                            <button type="button" class="btn" data-act="start"><i class="fa-regular fa-calendar" aria-hidden="true"></i>Alterar data de início</button>
+                            <a class="btn primary" href="#feedback" data-act="goto-feedback"><i class="fa-regular fa-comments" aria-hidden="true"></i>Registrar feedback</a>
+                            <button type="button" class="btn" data-act="remove" aria-label="Remover colaborador" title="Remover colaborador"><i class="fa-regular fa-trash-can" aria-hidden="true"></i></button>
+                        </div>
+                    </div>
+
+                    <section class="integration-section">
+                        <h2>Linha do tempo</h2>
+                        <div class="timeline" id="integrationTimeline"></div>
+                    </section>
+
+                    <div class="cols">
+                        <div class="col-main">
+                            <section class="card integration-phase-panel">
+                                <div class="integration-phase-heading">
+                                    <div class="eyebrow" id="phaseEyebrow"></div>
+                                    <div class="integration-phase-name" id="phaseName"></div>
+                                    <div class="integration-phase-objective">Objetivo: <span id="phaseObjective"></span></div>
+                                </div>
+                                <div class="scroll">
+                                    <div class="grid-act head"><span>Quando</span><span>Atividade</span><span>Responsável sugerido</span><span>Status</span></div>
+                                    <div id="phaseActivities"></div>
+                                </div>
+                                <div class="focus"><div class="label-up" id="phaseFocusLabel"></div><div class="integration-focus-copy" id="phaseFocus"></div></div>
+                            </section>
+
+                            <section class="card pad" id="feedback">
+                                <div><div class="integration-card-title">Registro de feedback</div><div class="chips" id="milestoneChips"></div></div>
+                                <div class="fgrid">
+                                    <label class="flabel"><span>Colaborador / cargo</span><input class="field" id="feedbackEmployee" type="text" readonly></label>
+                                    <label class="flabel"><span>Data / etapa</span><input class="field" id="feedbackStage" type="text" readonly></label>
+                                </div>
+                                <div class="fgrid">
+                                    <label class="flabel"><span>Pontos fortes observados</span><textarea class="field" rows="4" data-draft="fortes" placeholder="Comportamentos e entregas concretas"></textarea></label>
+                                    <label class="flabel"><span>Pontos a desenvolver</span><textarea class="field" rows="4" data-draft="desenv" placeholder="Competências ou rotinas que precisam de reforço"></textarea></label>
+                                    <label class="flabel"><span>Ações combinadas</span><textarea class="field" rows="4" data-draft="acoes" placeholder="Treinamento, acompanhamento ou prática orientada"></textarea></label>
+                                    <label class="flabel"><span>Retorno do colaborador</span><textarea class="field" rows="4" data-draft="retorno" placeholder="Dúvidas, percepção da integração e apoio necessário"></textarea></label>
+                                </div>
+                                <div class="fgrid">
+                                    <label class="flabel"><span>Responsável e prazo</span><input class="field" type="text" data-draft="resp" placeholder="Quem fará o acompanhamento e até quando"></label>
+                                    <label class="flabel"><span>Próxima revisão</span><input class="field" type="text" data-draft="rev" placeholder="Data prevista para verificar evolução"></label>
+                                </div>
+                                <div class="actions"><button type="button" class="btn" data-act="clear">Limpar</button><button type="button" class="btn primary" data-act="save"><i class="fa-regular fa-floppy-disk" aria-hidden="true"></i>Adicionar registro</button></div>
+                            </section>
+
+                            <section class="card pad integration-records">
+                                <div class="integration-records-heading"><div class="integration-card-title">Registros anteriores</div><span class="detail-muted" id="recordCount"></span></div>
+                                <div id="previousRecords"></div>
+                                <div class="dashed" id="noPreviousRecords">Os registros dos próximos marcos aparecem aqui.</div>
+                            </section>
+                        </div>
+                        <div class="col-side">
+                            <section class="card pad">
+                                <div class="integration-card-heading"><div class="integration-card-title" id="evaluationTitle"></div><span class="badge" id="evaluationDate"></span></div>
+                                <div id="evaluationIndicators"></div>
+                                <div class="integration-scale-legend">
+                                    <span><b>1</b> Ainda não demonstrado</span>
+                                    <span><b>2</b> Em desenvolvimento</span>
+                                    <span><b>3</b> Demonstrado com acompanhamento</span>
+                                    <span><b>4</b> Demonstrado de forma consistente</span>
+                                </div>
+                                <div class="alert"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span>A escala não deve ser usada isoladamente para decisões sobre aptidão em atividades de risco. Requisitos legais, qualificação, treinamentos, procedimentos e autorizações formais prevalecem.</span></div>
+                            </section>
+                            <section class="card pad integration-checklist">
+                                <div class="integration-card-heading"><div class="integration-card-title">Encerramento dos 90 dias</div><span class="detail-muted" id="checkCount"></span></div>
+                                <div id="integrationChecks"></div>
+                            </section>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
         <dialog id="dlg-add" aria-labelledby="dlg-add-t">
-            <form id="form-add" method="dialog">
+            <form id="form-add">
                 <h3 id="dlg-add-t">Adicionar colaborador</h3>
                 <label class="flabel"><span>Nome</span><input class="field" id="add-nome" type="text" required placeholder="Nome completo"></label>
-                <label class="flabel"><span>Cargo</span><input class="field" id="add-cargo" type="text" list="cargo-options" required placeholder="Selecione ou digite um cargo"><datalist id="cargo-options"></datalist></label>
-                <label class="flabel"><span>Data de início</span><input class="field" id="add-inicio" type="date" required></label>
+                <label class="flabel"><span>Cargo / vaga</span><select class="field" id="add-cargo" required><option value="" disabled selected>Selecione uma vaga</option></select></label>
+                <label class="flabel"><span>Data de início</span><input class="field date-field" id="add-inicio" type="date" lang="pt-BR" required></label>
                 <div class="actions">
                     <button type="button" class="btn" data-close="dlg-add">Cancelar</button>
                     <button type="submit" class="btn primary">Adicionar</button>
@@ -395,13 +529,75 @@
         <dialog id="dlg-start" aria-labelledby="dlg-start-t">
             <form id="form-start" method="dialog">
                 <h3 id="dlg-start-t">Alterar data de início</h3>
-                <label class="flabel"><span>Data de início</span><input class="field" id="start-inicio" type="date" required></label>
+                <label class="flabel"><span>Data de início</span><input class="field date-field" id="start-inicio" type="date" lang="pt-BR" required></label>
                 <div class="actions">
                     <button type="button" class="btn" data-close="dlg-start">Cancelar</button>
                     <button type="submit" class="btn primary">Salvar</button>
                 </div>
             </form>
         </dialog>
+        <template id="integration-phase-card-template">
+            <article class="card pcard">
+                <div><div class="label-up" data-bind="days"></div><div class="phase-card-title" data-bind="title"></div></div>
+                <div class="foot"><div class="phase-people" data-bind="people"></div><div class="phase-count" data-bind="count"></div></div>
+            </article>
+        </template>
+        <template id="integration-phase-person-template"><a class="mini" data-bind="person" href="#"></a></template>
+        <template id="integration-row-template">
+            <div class="grid-list item" data-open="">
+                <div class="integration-row-person"><div class="avatar integration-row-avatar" data-bind="initials"></div><div><a class="integration-row-name" data-bind="name" href="#"></a><div class="sub integration-row-cargo" data-bind="cargo"></div></div></div>
+                <span class="integration-row-start" data-bind="start"></span>
+                <div class="integration-row-progress"><div class="integration-row-day" data-bind="day"></div><div class="segs"><div class="seg"><b></b></div><div class="seg"><b></b></div><div class="seg"><b></b></div><div class="seg"><b></b></div><div class="seg"><b></b></div><div class="seg"><b></b></div></div></div>
+                <span class="pill integration-row-phase" data-bind="phase"></span>
+                <div><div class="integration-row-activity" data-bind="activity"></div><div class="sub" data-bind="owner"></div></div>
+                <div><div class="integration-row-milestone" data-bind="next"></div><div class="sub" data-bind="nextName"></div></div>
+                <span class="badge integration-row-status" data-bind="status"><i></i><span data-bind="label"></span></span>
+                <a class="icon-btn" data-bind="open" href="#" aria-label="Abrir colaborador"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+            </div>
+        </template>
+        <template id="integration-timeline-template">
+            <button type="button" class="tl" data-act="phase">
+                <span class="integration-timeline-top"><span class="circle"><span data-bind="number"></span><i class="fa-solid fa-check" data-bind="check" hidden aria-hidden="true"></i></span><span class="tag" data-bind="tag"></span></span>
+                <span><span class="integration-timeline-name" data-bind="name"></span><span class="sub" data-bind="days"></span></span>
+                <span class="meta"><span data-bind="activities"></span><span data-bind="milestone"></span></span>
+            </button>
+        </template>
+        <template id="integration-activity-template">
+            <div class="grid-act">
+                <span class="integration-activity-when" data-bind="when"></span>
+                <span class="integration-activity-description" data-bind="description"></span>
+                <span class="integration-activity-owner" data-bind="owner"></span>
+                <span class="badge stsel"><i></i><select data-act="setst" aria-label="Status da atividade"><option value="andamento">Em andamento</option><option value="concluida">Concluída</option><option value="pendente">Pendente</option><option value="atrasada">Atrasada</option></select><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+            </div>
+        </template>
+        <template id="integration-milestone-template">
+            <button type="button" class="chip" data-act="marco">
+                <span class="d"><i class="fa-solid fa-check" data-bind="check" hidden aria-hidden="true"></i><span>Dia <span data-bind="day"></span></span></span>
+                <span class="s" data-bind="status"></span>
+            </button>
+        </template>
+        <template id="integration-record-template">
+            <details class="rec">
+                <summary><span><span class="integration-record-title" data-bind="title"></span><span class="sub" data-bind="date"></span></span><span class="badge b-ok integration-record-badge"><i></i>Registrado</span></summary>
+                <div class="body">
+                    <div data-bind="fortes"><div class="label-up">Pontos fortes observados</div><p></p></div>
+                    <div data-bind="desenv"><div class="label-up">Pontos a desenvolver</div><p></p></div>
+                    <div data-bind="acoes"><div class="label-up">Ações combinadas</div><p></p></div>
+                    <div data-bind="retorno"><div class="label-up">Retorno do colaborador</div><p></p></div>
+                    <div data-bind="resp"><div class="label-up">Responsável e prazo</div><p></p></div>
+                    <div data-bind="rev"><div class="label-up">Próxima revisão</div><p></p></div>
+                </div>
+            </details>
+        </template>
+        <template id="integration-indicator-template">
+            <div class="integration-indicator">
+                <div class="integration-indicator-heading"><span data-bind="name"></span><span data-bind="when"></span></div>
+                <div class="scale"><button type="button" data-act="scale" data-n="1" aria-label="Nível 1">1</button><button type="button" data-act="scale" data-n="2" aria-label="Nível 2">2</button><button type="button" data-act="scale" data-n="3" aria-label="Nível 3">3</button><button type="button" data-act="scale" data-n="4" aria-label="Nível 4">4</button></div>
+            </div>
+        </template>
+        <template id="integration-check-template">
+            <label class="check"><input type="checkbox" data-act="check"><span></span></label>
+        </template>
         <div id="toast" role="status" aria-live="polite"></div>
     </div>
 
@@ -438,8 +634,8 @@
 
     <div id="toastContainer" class="toast-container"></div>
 
-    <script type="module" src="comercial.js?v=20261126-ui4"></script>
-    <script type="module" src="gerenciaCandidatos.js?v=20261201-rh-role"></script>
-    <script type="module" src="integracao.js"></script>
+    <script type="module" src="comercial.js?v=20261213-integration-stability"></script>
+    <script type="module" src="gerenciaCandidatos.js?v=20261213-integration-stability"></script>
+    <script type="module" src="integracao.js?v=20261213-integration-stability"></script>
 </body>
 </html>
