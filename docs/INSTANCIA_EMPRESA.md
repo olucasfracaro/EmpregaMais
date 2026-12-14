@@ -63,7 +63,7 @@ Preencha os valores com os dados do projeto recém-criado:
 - `SUPABASE_URL` e `SUPABASE_ANON_KEY`: Project URL e chave pública do projeto; a chave pública não substitui nem deve ser trocada pela `service_role`.
 - `SUPABASE_DB_HOST`, `SUPABASE_DB_PORT`, `SUPABASE_DB_NAME`, `SUPABASE_DB_USERNAME` e `SUPABASE_DB_PASSWORD`: conexão do Session Pooler.
 - `SWAGGER_USERNAME` e `SWAGGER_PASSWORD`: credenciais próprias, fortes e diferentes das credenciais do Supabase.
-- `FRONTEND_URL` e `CORS_ALLOWED_ORIGINS`: domínio da empresa, sem liberar origens que não sejam necessárias.
+- `FRONTEND_URL` e `CORS_ALLOWED_ORIGINS`: domínio da empresa, sem liberar origens que não sejam necessárias. Se `CORS_ALLOWED_ORIGINS` não for informado, a configuração usa somente `FRONTEND_URL`.
 - `OPENAI_API_KEY`: opcional; sem ela, a API Python usa a análise local do texto.
 
 Mantenha `.env` fora do Git e restrinja o acesso ao arquivo no host. Nunca coloque a senha do PostgreSQL ou uma chave `service_role` em variáveis do frontend.
